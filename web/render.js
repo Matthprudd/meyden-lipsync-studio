@@ -98,9 +98,12 @@
          check();const s=p.presentation[index],f=pending.get(s.timestamp);pending.delete(s.timestamp);let prepared=null;
          try{
            if(f.displayWidth!==p.width||f.displayHeight!==p.height)throw new Error("Dimensions décodées différentes de la source.");
+           // A uniform canvas path prevents switching between decoded YUV and edited RGB
+           // frames, which can change the encoder AVC configuration midstream.
+           ctx.drawImage(f,0,0);
            const e=map.get(index);
            if(e&&e.pose.weight>0&&e.strength>0){
-             ctx.drawImage(f,0,0);const original=ctx.getImageData(0,0,p.width,p.height);
+             const original=ctx.getImageData(0,0,p.width,p.height);
              const guard=compareSignature(e.signature,signature(original.data,p.width,p.height,e.region));
              if(!guard.passed)framesSkipped++;
              else{
@@ -108,12 +111,13 @@
                if(!r.audit.passed||r.audit.outsideChanged)throw new Error("Audit RGBA hors masque échoué.");
                checkedOutside+=r.audit.outside;changedInside+=r.audit.insideChanged;changedOutside+=r.audit.outsideChanged;
                if(r.audit.insideChanged){ctx.putImageData(new ImageData(new Uint8ClampedArray(r.output),p.width,p.height),0,0);
-                 prepared=new root.VideoFrame(c,{timestamp:s.timestamp,duration:Math.round(s.duration*1e6/p.media.scale)});framesEdited++;}
+                 framesEdited++;}
                else framesSkipped++;
              }
            }else if(e)framesSkipped++;
            let wait=0;while(encoder.encodeQueueSize>8){check();if(++wait>2000)throw new Error("Encodeur bloqué.");await sleep(5);}
-           encoder.encode(prepared||f,{keyFrame:index===0||index%Math.max(1,Math.round(p.fps*2))===0});index++;
+           prepared=new root.VideoFrame(c,{timestamp:s.timestamp,duration:Math.round(s.duration*1e6/p.media.scale)});
+           encoder.encode(prepared,{keyFrame:index===0||index%Math.max(1,Math.round(p.fps*2))===0});index++;
            if(index%10===0||index===p.presentation.length)onProgress({done:index,total:p.presentation.length,edited:framesEdited,skipped:framesSkipped});
          }finally{prepared?.close();f.close();}
        }
