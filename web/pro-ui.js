@@ -6,7 +6,7 @@
  const status=(s,m,kind="")=>{$("proState").textContent=s;$("proMessage").textContent=m;$("proMessage").className="audio-message"+(kind?" "+kind:"");};
  function controls(){
    const available=typeof window.showSaveFilePicker==="function"||typeof navigator.storage?.getDirectory==="function";
-   $("proAudio").disabled=busy||!prepared;$("proVoiceRun").disabled=busy||!prepared;$("proVoiceTest").disabled=busy;$("proVoiceClear").disabled=busy||!instrumental;$("proInstrumental").disabled=busy;$("proVoiceUse").disabled=busy||!separated?.accepted||!!vocals;$("proVoiceSave").disabled=busy||!separated;$("proVocals").disabled=busy;$("proClearVocals").disabled=busy||!vocals;$("proGuide").disabled=busy||!timeline;$("proStreamTest").disabled=busy;$("proCapture").disabled=busy||!prepared||$("proVideo").readyState<2||$("proVideo").hidden;
+   $("proNeuralRun").disabled=busy||!prepared||!$("proNeuralConsent").checked;$("proNeuralModel").disabled=busy;$("proNeuralConsent").disabled=busy;$("proAudio").disabled=busy||!prepared;$("proVoiceRun").disabled=busy||!prepared;$("proVoiceTest").disabled=busy;$("proVoiceClear").disabled=busy||!instrumental;$("proInstrumental").disabled=busy;$("proVoiceUse").disabled=busy||!separated?.accepted||!!vocals;$("proVoiceSave").disabled=busy||!separated;$("proVocals").disabled=busy;$("proClearVocals").disabled=busy||!vocals;$("proGuide").disabled=busy||!timeline;$("proStreamTest").disabled=busy;$("proCapture").disabled=busy||!prepared||$("proVideo").readyState<2||$("proVideo").hidden;
    $("proAdd").disabled=busy||!frame||!region||!prepared;$("proPreviewPose").disabled=$("proAdd").disabled;
    $("proClear").disabled=busy||!plan.length;$("proRender").disabled=busy||!prepared||(!plan.length&&!autoPlan?.approved)||!available;
    $("proAuto").disabled=busy||!prepared;$("proLyrics").disabled=busy;$("proLyricsClear").disabled=busy||!lyrics;$("proAutoTest").disabled=busy;$("proAutoClear").disabled=busy||!autoPlan;$("proAutoApprove").disabled=busy||!autoPlan?.entries.size;$("proAutoSample").disabled=busy;$("proDownload").disabled=busy||!output;
@@ -84,6 +84,20 @@
      $("proVoiceAudio").src=wavURL(r.voice,r.sampleRate);$("proBackingAudio").src=wavURL(r.backing,r.sampleRate);$("proVoicePreview").hidden=false;
      status("Pistes d’analyse prêtes",r.accepted?"Écoutez et vérifiez les pistes, puis activez l’analyse vocale si elle est pertinente.":"Résidu calculé, mais aucune forme acoustique fiable retenue. AutoSync ne forcera pas de correction.","ok");
    }catch(e){clearVoice();status(stopped?"Interrompu":"Séparation refusée",e.message,"err");}
+   finally{busy=false;$("proProgress").hidden=true;controls();}
+ };
+ $("proNeuralConsent").onchange=controls;
+ $("proNeuralRun").onclick=async()=>{
+   if(busy||!prepared||!$("proNeuralConsent").checked)return;
+   clearVoice();clearAuto();timeline=null;$("proGuide").checked=false;busy=true;stopped=false;controls();
+   try{
+     status("HTDemucs · pilote","Extraction de l’AAC original et préparation du moteur local…");
+     const r=await S.separateNeural(file,prepared,{model:$("proNeuralModel").files[0]||null,cancelled:()=>stopped,onProgress:p=>{$("proProgress").hidden=false;$("proProgress").max=p.total;$("proProgress").value=p.done;status("HTDemucs · "+p.phase,fmt(p.done)+" / "+fmt(p.total));}});
+     if(stopped)return;separated=r;
+     $("proVoiceAudio").src=wavURL(r.voice,r.sampleRate);$("proBackingAudio").src=wavURL(r.backing,r.sampleRate);$("proVoicePreview").hidden=false;
+     $("proVoiceInfo").textContent="HTDemucs ONNX · "+r.metrics.backend+" · "+fmt(r.accepted)+" / "+fmt(r.total)+" propositions acoustiques. "+r.metrics.warning;
+     status("Piste neuronale prête",r.accepted?"Écoutez le résultat avant de le sélectionner pour AutoSync.":"Aucune forme phonétique retenue : la synchronisation automatique reste bloquée.","ok");
+   }catch(e){clearVoice();status(stopped?"Interrompu":"Essai neuronal refusé",e.message,"err");}
    finally{busy=false;$("proProgress").hidden=true;controls();}
  };
  $("proVoiceSave").onclick=()=>{if(!separated||!voiceUrls[0]||busy)return;const a=document.createElement("a");a.href=voiceUrls[0];a.download="MEYDEN_residu_vocal_analyse.wav";a.click();};

@@ -18,3 +18,6 @@ models/
 .vercel/
 
 .meyden-local.json
+
+web/node_modules/
+web/dist/

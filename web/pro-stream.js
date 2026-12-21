@@ -171,6 +171,29 @@
      return await voiceWorker({pcm:mix.pcm,rate:mix.rate,reference:ref?.pcm,referenceRate:ref?.rate},{cancelled,onProgress});
    }finally{try{await ac.close();}catch{}}
  }
+ async function separateNeural(source,p,{model=null,backend="auto",cancelled=()=>false,onProgress=()=>{}}={}){
+   assert(typeof root.Worker==="function","Worker neuronal indisponible.");
+   assert(typeof root.AudioContext==="function"||typeof root.webkitAudioContext==="function","Décodage audio indisponible.");
+   assert(!(root.navigator?.deviceMemory&&root.navigator.deviceMemory<8),"Mémoire déclarée inférieure à 8 Gio : ce modèle expérimental est trop lourd pour cet appareil.");
+   const Audio=root.AudioContext||root.webkitAudioContext,ac=new Audio({sampleRate:44100});
+   let left,right;
+   try{
+     const b=await audioOnly(source,p,{cancelled});
+     const a=await ac.decodeAudioData(await b.arrayBuffer());
+     assert(a.sampleRate===44100&&a.numberOfChannels<=2&&a.numberOfChannels>=1,"HTDemucs exige du PCM mono/stéréo à 44,1 kHz.");
+     assert(a.duration<=180.05&&Math.abs(a.duration-p.seconds)<.2,"Durée PCM incompatible.");
+     left=a.getChannelData(0).slice();right=a.getChannelData(a.numberOfChannels-1).slice();
+   }finally{try{await ac.close();}catch{}}
+   if(cancelled())throw Error("Séparation interrompue.");
+   const worker=new root.Worker("./pro-neural-worker.mjs?v=1.0.0",{type:"module"});
+   try{return await new Promise((resolve,reject)=>{
+     let last=Date.now();
+     const timer=setInterval(()=>{if(cancelled()||Date.now()-last>300000){clearInterval(timer);reject(Error(cancelled()?"Séparation interrompue.":"Le moteur ne répond plus depuis 5 minutes."));}},100);
+     worker.onmessage=e=>{last=Date.now();const r=e.data;if(r.type==="progress"){onProgress(r);return;}clearInterval(timer);if(r.type==="done")resolve(r.result);else reject(Error(r.error||"Inférence refusée."));};
+     worker.onerror=e=>{clearInterval(timer);reject(Error(e.message||"Worker neuronal indisponible."));};
+     try{worker.postMessage({left,right,model,backend},[left.buffer,right.buffer]);}catch(e){clearInterval(timer);reject(e);}
+   });}finally{worker.terminate();}
+ }
  function applyAudioGuidance(p,map,timeline){
    let proposed=0,protectedCount=0;
    if(!timeline)return {proposed,protectedCount};
@@ -228,6 +251,6 @@
    const writer=memorySink(),report=await render(source,p,[],writer,{autoPlan,maxOutput:64*1024**2,onProgress,cancelled});assert(report.autoEdited===1&&report.edited===1&&report.changedOutside===0,"Intégration automatique de contrôle échouée.");
    const out=writer.file(),audit=await verify(source,p,out,report,{onProgress,cancelled});return {...report,...audit,blob:out};
  }
- const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,selfTestAuto,memorySink,audioOnly,analyseAudio,separateAudio,voiceWorker,applyAudioGuidance};
+ const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,selfTestAuto,memorySink,audioOnly,analyseAudio,separateAudio,separateNeural,voiceWorker,applyAudioGuidance};
  if(req)module.exports=api;else root.MeydenProStream=Object.freeze(api);
 })(globalThis);
