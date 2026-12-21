@@ -13,7 +13,7 @@
    $("audioAnalyse").disabled=!f||busy;
    $("audioOriginal").disabled=!isMP4(source)||busy;
    $("audioStop").disabled=!busy;
-   $("audioSelfTest").disabled=busy;
+   $("audioSelfTest").disabled=busy;$("audioFocusTest").disabled=busy;$("audioFocus").disabled=busy;
    $("audioJSON").disabled=!result||busy;
    $("audioWAV").disabled=!result||busy;
    $("audioInput").disabled=busy;
@@ -38,11 +38,11 @@
  }
  window.addEventListener("meyden:source",e=>changed("video",e.detail.file));
  window.addEventListener("meyden:vocals",e=>changed("voice",e.detail.file));
- $("audioInput").onchange=()=>{clearResult();status("Source prête");message("Piste d’analyse choisie. Lancez l’analyse.");buttons();};
+ $("audioInput").onchange=$("audioFocus").onchange=()=>{clearResult();status("Source prête");message("Options de piste choisies. Lancez l’analyse.");buttons();};
  function workerInstance(){
    if(worker)return worker;if(typeof Worker!=="function")return null;
    try{
-     worker=new Worker("./audio-worker.js?v=1.0.0");
+     worker=new Worker("./audio-worker.js?v=1.1.0");
      worker.onmessage=({data})=>{
        if(pending?.id!==data.id)return;
        if(Number.isFinite(data.progress)){progress(30+data.progress*.68);return;}
@@ -56,13 +56,17 @@
    const w=workerInstance();
    if(!w){
      await new Promise(r=>setTimeout(r,0));
+     if(type==="focus"||type==="focus-test"){
+       const f=type==="focus-test"?MeydenVoiceFocus.selfTest():MeydenVoiceFocus.enhance(bytes.map(b=>new Float32Array(b)),rate,{onProgress:p=>progress(30+p*.44)});
+       return {analysis:A.analyse(f.pcm,16000,{...options,onProgress:p=>progress(74+p*.24)}),pcm:f.pcm,metrics:f.metrics,passed:f.passed,improvementDb:f.improvementDb};
+     }
      return type==="extract"?M.extract(bytes):A.analyse(new Float32Array(bytes),rate,{...options,onProgress:p=>progress(30+p*.68)});
    }
    const id=++serial;return new Promise((resolve,reject)=>{pending={id,resolve,reject};
-     try{w.postMessage({id,type,bytes,rate,options},[bytes]);}catch(e){pending=null;reject(e);}
+     try{w.postMessage({id,type,bytes,rate,options},Array.isArray(bytes)?bytes:bytes?[bytes]:[]);}catch(e){pending=null;reject(e);}
    });
  }
- async function decode(bytes){
+ async function decode(bytes,focus=false){
    let context=null,offline=false;
    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
    const Audio=window.AudioContext||window.webkitAudioContext;
@@ -73,7 +77,9 @@
      if(buffer.duration>A.MAX_SECONDS)throw new Error("Analyse limitée à 10 minutes par fichier.");
      if(!buffer.length||!buffer.numberOfChannels)throw new Error("Aucun échantillon audio décodé.");
      const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
-     return {pcm:A.mono(channels),rate:buffer.sampleRate,channels:buffer.numberOfChannels,duration:buffer.duration};
+     const pcm=A.mono(channels);
+     if(focus&&buffer.duration>180)throw new Error("VoiceFocus est limité à trois minutes par fichier.");
+     return {pcm,focusChannels:focus?(channels.length===2?channels.map(c=>c.slice()):[pcm]):null,rate:buffer.sampleRate,channels:buffer.numberOfChannels,duration:buffer.duration};
    }finally{if(context&&!offline&&context.close)try{await context.close()}catch{}}
  }
  function checkFile(file){if(!file||!file.size)throw new Error("Sélectionnez un fichier non vide.");
@@ -135,8 +141,8 @@
    $("audioActualThreshold").textContent=decimal(r.thresholdDb)+" dBFS";
    $("audioOffsetResult").textContent=(r.offsetMs>=0?"+":"")+num(r.offsetMs)+" ms";
    $("audioPackets").textContent=info.track?num(info.track.packets)+" paquets AAC":"Décodage local";
-   $("audioAnalysisName").textContent=info.fixture?"Autotest synthétique · tonalité à 440 Hz":info.name;
-   $("audioMethod").textContent=info.track?"Piste AAC copiée sans réencodage; analyse PCM séparée.":"Audio décodé par le navigateur; analyse PCM séparée.";
+   $("audioAnalysisName").textContent=info.fixture?(info.fixtureLabel||"Autotest synthétique · tonalité à 440 Hz"):info.name;
+   $("audioMethod").textContent=info.focus?("Écoute du signal accentué uniquement. Centre/latéral : "+decimal(info.focus.centerSideDb,1)+" dB. Ce rapport n’indique pas la proportion de voix. La piste de sortie originale reste inchangée."):info.track?"Piste AAC copiée sans réencodage; analyse PCM séparée.":"Audio décodé par le navigateur; analyse PCM séparée.";
    $("audioTiming").textContent=info.track?("Durée présentation du conteneur : "+decimal(info.track.presentationSeconds,3)+" s. PCM décodé : "+decimal(info.decodedDuration,3)+" s. "+(Math.abs(info.track.presentationSeconds-info.decodedDuration)>.05?"Écart à vérifier avant synchronisation.":"Durées cohérentes à 50 ms près; vérifier le calage visuel.")):"Le décalage est relatif au début de la piste décodée. La piste isolée doit être calée sur la vidéo.";
    audioPlayback(blob);draw();buttons();
    window.dispatchEvent(new CustomEvent("meyden:audio-analysis",{detail:{analysis:r,info}}));
@@ -144,7 +150,7 @@
  $("audioAnalyse").onclick=async()=>{
    let opt;try{opt=options()}catch(e){message(e.message,"err");return;}
    const kind=$("audioInput").value,f=kind==="voice"?vocals:source;if(!f||busy)return;
-   const g=begin("Extraction / décodage");clearResult();
+   const focus=$("audioFocus").checked;const g=begin("Extraction / décodage");clearResult();
    try{
      checkFile(f);let raw,track=null,blob=f,reason="";
      if(kind==="video"&&isMP4(f)){
@@ -152,12 +158,17 @@
        catch(e){if(g!==generation)return;reason="Extraction AAC directe indisponible ("+e.message+"). Essai de décodage du fichier original.";}
      }
      if(!raw){message(reason||"Décodage local de la piste…");raw=await f.arrayBuffer();}
-     if(g!==generation)return;progress(12);const decoded=await decode(raw);
+     if(g!==generation)return;progress(12);const decoded=await decode(raw,focus);
      if(g!==generation)return;progress(30);status("Analyse du signal");message("Analyse spectrale et chronologie à 10 ms…");
-     const r=await task("analyse",decoded.pcm.buffer,decoded.rate,opt);
+     let r,focusInfo=null;
+     if(focus){
+       status("Accentuation de la piste");message("Calcul stéréo centre/latéral et accentuation harmonique, puis analyse acoustique…");
+       const enhanced=await task("focus",decoded.focusChannels.map(c=>c.buffer),decoded.rate,opt);
+       r=enhanced.analysis;focusInfo=enhanced.metrics;blob=new Blob([A.wav(enhanced.pcm)],{type:"audio/wav"});
+     }else r=await task("analyse",decoded.pcm.buffer,decoded.rate,opt);
      if(g!==generation)return;
-     render(r,{name:f.name,kind,track,decodedDuration:decoded.duration,decodedChannels:decoded.channels,fixture:false},blob);
-     status("Analyse terminée");message("Analyse locale terminée. "+(kind==="voice"?"Piste isolée fournie par vous.":"Le signal peut contenir musique et voix ; l’activité acoustique ne signifie pas que la voix est isolée.")+" Aucun média modifié.","ok");
+     render(r,{name:f.name,kind,track,focus:focusInfo,decodedDuration:decoded.duration,decodedChannels:decoded.channels,fixture:false},blob);
+     status("Analyse terminée");message("Analyse locale terminée. "+(focus?"Le signal accentué peut toujours contenir des instruments. ":kind==="voice"?"Piste isolée fournie par vous.":"Le signal peut contenir musique et voix ; l’activité acoustique ne signifie pas que la voix est isolée.")+" Aucun média modifié.","ok");
    }catch(e){if(g===generation){status("Analyse impossible");message(String(e.message||e)+". Essayez une piste WAV ou M4A isolée.","err");}}finally{finish(g)}
  };
  const download=(bytes,type,name)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
@@ -195,6 +206,14 @@
      render(a,{name:"Tonalité synthétique 440 Hz",kind:"test",track:r.metadata,decodedDuration:decoded.duration,decodedChannels:decoded.channels,fixture:true},new Blob([r.bytes],{type:"audio/mp4"}));
      status("Autotest validé");message("Contrôle réussi : "+r.metadata.packets+" paquets AAC identiques octet par octet; tonalité détectée à "+decimal(fq,1)+" Hz et durée cohérente. Pas de média utilisateur envoyé.","ok");
    }catch(e){if(g===generation){status("Autotest échoué");message(String(e.message||e),"err");}}finally{finish(g)}
+ };
+ $("audioFocusTest").onclick=async()=>{
+   if(busy)return;const g=begin("Autotest VoiceFocus");clearResult();
+   try{message("Calcul sur un mélange synthétique : deux fréquences centrées et une fréquence latérale…");
+     const r=await task("focus-test",null,16000);if(g!==generation)return;
+     render(r.analysis,{name:"Autotest VoiceFocus",kind:"test",track:null,focus:r.metrics,fixture:true,fixtureLabel:"Autotest VoiceFocus · mélange synthétique",decodedDuration:r.metrics.seconds},new Blob([A.wav(r.pcm)],{type:"audio/wav"}));
+     status(r.passed?"VoiceFocus validé":"VoiceFocus à revoir");message("Rapport centre/tonalité latérale amélioré de "+decimal(r.improvementDb,1)+" dB dans le test synthétique. Ce résultat ne mesure pas la séparation d’une voix chantée réelle.",r.passed?"ok":"err");
+   }catch(e){if(g===generation){status("Autotest échoué");message(e.message,"err");}}finally{finish(g);}
  };
  buttons();
 })();

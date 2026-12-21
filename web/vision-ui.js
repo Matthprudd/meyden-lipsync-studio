@@ -91,6 +91,16 @@
    draw();
    status(r.approved?"Zone validée":labels[r.status]||"Image prête");
    refresh();
+   // Send the exact native decoded image only when the current region was explicitly approved.
+   let detail=null;
+   if(r.approved&&r.mouth&&source&&v.readyState>=2&&Math.abs(v.currentTime-r.time)<.085){
+     if(v.videoWidth*v.videoHeight<=2073600){
+       const native=document.createElement("canvas");native.width=v.videoWidth;native.height=v.videoHeight;
+       const nctx=native.getContext("2d",{willReadFrequently:true});nctx.drawImage(v,0,0);
+       detail={image:nctx.getImageData(0,0,native.width,native.height),region:{x:r.mouth.x,y:r.mouth.y,w:r.mouth.w,h:r.mouth.h},time:r.time,approved:true,sourceName:source.name};
+     }else detail={unsupported:true};
+   }
+   window.dispatchEvent(new CustomEvent("meyden:vision-region",{detail}));
  }
  async function loadSource(file){
    generation++;cancelled=true;const g=generation;

@@ -1,6 +1,25 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.5 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.6 de travail.
+
+## MEYDEN VoiceFocus V1 et LipMotion V1 — accentuation et déformation d’une image
+
+### VoiceFocus : analyse de la voix dans un signal musical
+
+Dans MEYDEN Audio, cocher « Accentuer la voix centrée (expérimental) » avant d’analyser. Le worker traite en mono/stéréo, 16 kHz, jusqu’à trois minutes. Le module original `web/voice-focus.js` calcule une STFT de 1 024 échantillons (pas 256), un gain fréquentiel centre/latéral et un gain harmoniques/transitoires par médianes locales. Il reconstruit par recouvrement-addition pondéré avec exactement la même longueur PCM ; il préserve une partie des transitoires. Le signal accentué est réservé à l’analyse, jamais à la bande son exportée. Les instruments au centre demeurent possibles, et les voix latérales peuvent être atténuées. Ce n’est ni une séparation de sources validée ni un modèle de reconnaissance de chant.
+
+- Test synthétique stéréo : amélioration du rapport amplitude du signal centré / tonalité latérale de 15,83 dB, durée inchangée. Ce n’est pas une mesure de qualité de séparation musicale réelle.
+- Sur le clip de référence, durée 75,465 s, rapport énergie centre/latéral 16,76 dB ; le signal est déjà très centré. Les 7 547 trames ont été analysées après accentuation. Encore zéro visème automatique retenu (6 646 incertaines, 901 peu actives). Le seuil de rejet n’a pas été abaissé ; une piste vocale réellement isolée ou un modèle de reconnaissance validé serait nécessaire.
+
+### LipMotion : retouche contrôlée de texture
+
+Dans MEYDEN Vision, analyser une image, sélectionner une ellipse entourant les lèvres et valider la zone. Le module transmet uniquement l’image RGBA native de cette position (maximum 2 073 600 pixels, pas de sous-échantillonnage silencieux). Dans LipMotion, choisir une pose et estimer l’ouverture actuelle, régler l’intensité et lancer la prévisualisation. Si une pose Phonetics réelle (non fixture) existe à l’instant validé, elle peut être explicitement appliquée. Aucune retouche n’est effectuée automatiquement sur une région non validée, sur une pose KEEP/REST ou avec une intensité de zéro.
+
+- `web/lipmotion.js` déforme la texture déjà présente par rééchantillonnage bilinéaire inverse à l’intérieur d’un masque elliptique adouci. Les échelles sont bornées et la déformation s’annule à la bordure. Le compositing passe par MEYDEN Compute (WebGPU, WebAssembly ou CPU effectif). Un audit indépendant valide l’égalité des octets RGBA hors masque et celle de tous les canaux alpha. Une violation refuse le résultat.
+- Autotest : image synthétique 320 × 200, 7 770 pixels modifiés dans le masque, 53 780 hors masque préservés ; zone non validée intégralement intacte.
+- Test privé sur une image native du clip (576 × 1 024) à environ 60 s, avec région manuellement choisie pour l’essai : 1 369 pixels modifiés dans le masque, 587 809 hors masque inchangés, zéro canal alpha modifié. Aucun média utilisateur publié.
+- Le masque reste une ellipse validée et ne constitue pas une segmentation anatomique parfaite. La déformation n’invente pas de dents ni de langue, et n’est pas une synthèse photoréaliste. L’export PNG ne porte que sur une image. La vérification RGBA ne couvre pas un futur réencodage vidéo. Synchronisation vidéo complète, continuité des régions et remultiplexage restent à implémenter dans MEYDEN Render.
+- Tests : `node --test tests/test_compute.cjs tests/test_vision.cjs tests/test_audio.cjs tests/test_phonetics.cjs tests/test_voice_focus.cjs tests/test_lipmotion.cjs` (34 contrôles cumulés).
 
 ## MEYDEN Phonetics V1 — projection acoustique expérimentale
 

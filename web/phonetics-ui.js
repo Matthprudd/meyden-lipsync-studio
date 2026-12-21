@@ -13,7 +13,7 @@
    $("phonUndo").disabled=!overrides.length||busy;$("phonResetCal").disabled=!calibrations.length||busy;
  }
  function reset(a=null,i=null,demo=false){
-   generation++;stopWorker();busy=false;releaseDemo();source=a;info=i;result=null;overrides=[];calibrations=[];isDemo=demo;
+   window.dispatchEvent(new CustomEvent("meyden:phonetics",{detail:null}));generation++;stopWorker();busy=false;releaseDemo();source=a;info=i;result=null;overrides=[];calibrations=[];isDemo=demo;
    $("phonResults").hidden=true;$("phonProgress").hidden=true;status(a?"Analyse audio prête":"Aucune analyse audio");
    message(a?"Piste : "+i.name+". Lancez la projection acoustique.":"Commencez par Analyser le son dans MEYDEN Audio, ou essayez la démonstration.");
    controls();
@@ -46,7 +46,7 @@
    $("phonRefs").textContent=r.referenceCount.toLocaleString("fr-CA");
    $("phonSegments").textContent=r.segments.length.toLocaleString("fr-CA");
    $("phonManualCount").textContent=overrides.length+" correction(s) · "+calibrations.length+" référence(s) personnalisée(s)";
-   draw();controls();
+   draw();controls();window.dispatchEvent(new CustomEvent("meyden:phonetics",{detail:{timeline:r,info}}));
  }
  function draw(){
    if(!result)return;const W=1000,H=145;canvas.width=W;canvas.height=H;ctx.fillStyle="#101114";ctx.fillRect(0,0,W,H);
