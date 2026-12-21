@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script><script defer src="./compute.js?v=1.0.0"></script><script defer src="./compute-ui.js?v=1.0.0"></script><script defer src="./vision-model.js?v=1.0.0"></script><script defer src="./vision.js?v=1.0.0"></script><script defer src="./vision-ui.js?v=1.1.0"></script><script defer src="./audio-mp4.js?v=1.0.0"></script><script defer src="./audio.js?v=1.0.0"></script><script defer src="./audio-test-fixture.js?v=1.0.0"></script><script defer src="./voice-focus.js?v=1.0.0"></script><script defer src="./audio-ui.js?v=1.2.0"></script><script defer src="./phonetics.js?v=1.0.0"></script><script defer src="./phonetics-ui.js?v=1.1.0"></script><script defer src="./lipmotion.js?v=1.0.0"></script><script defer src="./lipmotion-ui.js?v=1.0.0"></script></head>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script><script defer src="./compute.js?v=1.0.0"></script><script defer src="./compute-ui.js?v=1.0.0"></script><script defer src="./vision-model.js?v=1.0.0"></script><script defer src="./vision.js?v=1.0.0"></script><script defer src="./vision-ui.js?v=1.1.0"></script><script defer src="./audio-mp4.js?v=1.0.0"></script><script defer src="./audio.js?v=1.0.0"></script><script defer src="./audio-test-fixture.js?v=1.0.0"></script><script defer src="./voice-focus.js?v=1.0.0"></script><script defer src="./audio-ui.js?v=1.2.0"></script><script defer src="./phonetics.js?v=1.0.0"></script><script defer src="./phonetics-ui.js?v=1.1.0"></script><script defer src="./lipmotion.js?v=1.0.0"></script><script defer src="./render-mp4.js?v=1.0.0"></script><script defer src="./render.js?v=1.0.0"></script><script defer src="./render-fixture.js?v=1.0.0"></script><script defer src="./lipmotion-ui.js?v=1.1.0"></script><script defer src="./render-ui.js?v=1.0.0"></script></head>
 <body><header class="top"><div class="brand"><div class="mark" aria-hidden="true">M</div><div><strong>MEYDEN</strong><small>PRODUCTION</small></div></div><div class="top-title">LipSync Studio</div><div id="connection" class="status"><i></i><span>Mode en ligne</span></div></header>
 <main>
 <section class="intro"><div><div class="eyebrow">POSTPRODUCTION VIDÉO</div><h1>Synchronisation<br><em>labiale.</em></h1><p>Corriger la bouche sans refaire le vidéoclip.</p></div></section>
@@ -40,7 +40,7 @@
 <aside class="panel controls"><div class="panel-title"><h2>Source & rendu</h2></div>
 <label class="drop" id="drop"><input id="source" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" hidden><span class="upload-icon" aria-hidden="true">↑</span><span><strong id="sourceName">Importer la vidéo</strong><small id="sourceHint">MP4, MOV ou WEBM · 512 Mo max.</small></span><b>Choisir</b></label>
 <label class="field-label" for="vocals">Piste vocale isolée <span>facultative</span></label><label class="file-row"><input id="vocals" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden><span id="vocalsName">Utiliser l'audio de la vidéo</span><b>Parcourir</b></label><button id="clearVocals" class="link subtle" hidden>Retirer la piste vocale</button>
-<div class="divider"></div><a class="secondary vision-jump" href="#visionPanel">Analyser le visage et les lèvres</a><a class="secondary vision-jump" href="#audioPanel">Analyser la piste sonore</a><a class="secondary vision-jump" href="#phonPanel">Construire les formes de bouche</a><a class="secondary vision-jump" href="#lipPanel">Prévisualiser la retouche labiale</a><h3>Mode de traitement</h3><div class="locked"><span class="lock-icon">◎</span><div><strong>Bouche uniquement</strong><small>Recomposition ciblée et conservation du son original.</small></div><span class="check">✓</span></div><div class="note"><span>ⓘ</span> Une voix isolée peut améliorer la synchronisation lorsque la musique est mixée.</div>
+<div class="divider"></div><a class="secondary vision-jump" href="#visionPanel">Analyser le visage et les lèvres</a><a class="secondary vision-jump" href="#audioPanel">Analyser la piste sonore</a><a class="secondary vision-jump" href="#phonPanel">Construire les formes de bouche</a><a class="secondary vision-jump" href="#lipPanel">Prévisualiser la retouche labiale</a><a class="secondary vision-jump" href="#renderPanel">Assembler le MP4 en ligne</a><h3>Mode de traitement</h3><div class="locked"><span class="lock-icon">◎</span><div><strong>Bouche uniquement</strong><small>Recomposition ciblée et conservation du son original.</small></div><span class="check">✓</span></div><div class="note"><span>ⓘ</span> Une voix isolée peut améliorer la synchronisation lorsque la musique est mixée.</div>
 <details class="engine cloud" id="cloudDetails"><summary>Essai en ligne <span>GPU gratuit · quota</span></summary><div class="engine-fields">
 <p>Parcours de test privé, personnel et non commercial. Aucun moteur à installer sur votre appareil.</p>
 <ol class="cloud-steps"><li>Télécharger le notebook MEYDEN.</li><li>Ouvrir Kaggle, créer un compte gratuit et importer le notebook en privé.</li><li>Activer le GPU T4/P100 et Internet, ajouter la vidéo en privé, puis exécuter les cellules.</li><li>Télécharger le MP4 final et l'importer ci-dessous.</li></ol>
@@ -135,7 +135,7 @@
  <div class="panel-title compute-heading"><div><h2 id="lipTitle">MEYDEN LipMotion <span class="compute-version">V1</span></h2><p>Déformation locale d’une image, sous masque validé</p></div><span class="compute-state" id="lipState" role="status">Aucune image validée</span></div>
  <div class="lip-body">
   <div class="lip-controls audio-controls">
-   <p class="compute-intro">Sélectionnez et validez précisément les lèvres dans MEYDEN Vision. Prévisualisez ensuite une déformation modérée de leur texture. Ce prototype ne peut pas recréer des dents ou une bouche cachée, ni synchroniser la vidéo entière.</p>
+   <p class="compute-intro">Sélectionnez et validez précisément les lèvres dans MEYDEN Vision. Prévisualisez ensuite une déformation modérée de leur texture. Ce prototype ne peut pas recréer des dents ou une bouche cachée, ni réaliser une synchronisation labiale automatique de la vidéo entière.</p>
    <p class="compute-footnote" id="lipFrameInfo"></p>
    <a class="secondary vision-jump" href="#visionPanel">Sélectionner une zone dans Vision</a>
    <label class="field-label" for="lipTarget">Forme cible</label><select id="lipTarget"></select>
@@ -144,7 +144,7 @@
    <p class="compute-footnote" id="lipTimelineState">Aucune pose phonétique retenue.</p>
    <div class="audio-actions lip-actions"><button id="lipPreview" class="primary" disabled>Prévisualiser la retouche</button><button id="lipAutoPose" class="secondary" disabled>Appliquer la pose audio</button><button id="lipSelfTest" class="secondary">Autotest LipMotion</button><button id="lipResume" class="secondary" disabled>Reprendre l’image validée</button></div>
    <p class="audio-message" role="status" id="lipMessage"></p>
-   <button class="secondary phon-export" id="lipSave" disabled>Exporter l’image PNG</button>
+   <div class="audio-actions"><button class="secondary" id="lipSave" disabled>Exporter l’image PNG</button><button class="secondary" id="lipPlan" disabled>Ajouter la retouche au plan</button></div><a class="vision-jump render-jump" href="#renderPanel">Ouvrir le plan de rendu</a>
    <p class="compute-footnote">L’export PNG représente une image seulement. La vidéo et son audio d’origine ne sont jamais écrasés. La conservation octet par octet est vérifiée sur l’image RGBA décodée, pas sur un flux vidéo compressé.</p>
   </div>
   <div class="lip-results">
@@ -157,5 +157,32 @@
   </div>
  </div>
 </section>
+<section id="renderPanel" class="panel audio-panel" aria-labelledby="renderTitle">
+ <div class="panel-title compute-heading"><div><h2 id="renderTitle">MEYDEN Render <span class="compute-version">V1</span></h2><p>Assemblage local du MP4 et conservation de l’AAC original</p></div><span id="renderState" class="compute-state" role="status">Aucune source</span></div>
+ <div class="render-body">
+  <div class="render-controls">
+   <p class="compute-intro">Ajoutez des images retouchées et vérifiées depuis LipMotion. Seule une retouche par image validée est appliquée ; une correspondance visuelle insuffisante protège l’image. Ce pilote ne propage pas automatiquement les poses aux autres images.</p>
+   <p class="compute-footnote" id="renderSourceInfo">Importer un MP4 AVC/AAC traditionnel. Maximum 128 Mo, 3 min, 5 400 images, 2 073 600 pixels/image. Pas de rotation, montage complexe ou piste supplémentaire.</p>
+   <a class="secondary vision-jump" href="#lipPanel">Préparer les retouches dans LipMotion</a>
+   <div class="render-plan-head"><h3>Plan des retouches</h3><span id="renderPlanCount">0 retouche</span></div>
+   <p id="renderEmpty" class="compute-footnote">Aucune retouche enregistrée.</p><ul id="renderList" class="render-list"></ul>
+   <div class="audio-actions"><button id="renderPlanExport" class="secondary" disabled>Exporter le plan JSON</button><button id="renderPlanClear" class="secondary" disabled>Vider le plan</button><label class="secondary render-file">Importer un plan<input id="renderPlanImport" type="file" accept=".json,application/json" disabled></label></div>
+   <div class="render-warning"><strong>Conservation de la vidéo</strong><p>La copie originale est strictement identique. Un MP4 retouché nécessite un réencodage H.264 ; des pixels hors du masque peuvent alors changer malgré la protection RGBA avant encodage. L’audio AAC est copié et vérifié octet par octet.</p><label class="focus-toggle"><input type="checkbox" id="renderConsent"> J’accepte le réencodage vidéo et ses différences éventuelles hors masque.</label></div>
+   <div class="audio-actions"><button id="renderStart" class="primary" disabled>Construire le MP4 retouché</button><button id="renderCopy" class="secondary" disabled>Copier l’original intact</button><button id="renderTest" class="secondary">Autotest Render</button><button id="renderCancel" class="secondary" disabled>Arrêter</button></div>
+   <progress id="renderProgress" max="100" value="0" hidden aria-label="Progression du rendu"></progress>
+   <p id="renderMessage" class="audio-message" role="status">Importez la vidéo ou lancez l’autotest synthétique.</p>
+   <button id="renderDownload" class="secondary phon-export" disabled>Télécharger le fichier vidéo</button>
+  </div>
+  <div class="render-results">
+   <video id="renderVideo" controls playsinline preload="metadata" hidden></video>
+   <dl class="compute-metrics" id="renderStats" hidden>
+    <div><dt>Images vidéo</dt><dd id="renderFrames">—</dd></div><div><dt>Images retouchées</dt><dd id="renderEdited">—</dd></div>
+    <div><dt>Retouches ignorées / protégées</dt><dd id="renderSkipped">—</dd></div><div><dt>Piste AAC</dt><dd id="renderAAC">—</dd></div>
+    <div><dt>Contrôle RGBA avant encodage</dt><dd id="renderBeforeAudit">—</dd></div><div><dt>Diagnostic après encodage (image 1 seulement)</dt><dd id="renderPostAudit">—</dd></div>
+    <div><dt>Taille</dt><dd id="renderSize">—</dd></div><div><dt>Format</dt><dd id="renderFormat">—</dd></div>
+   </dl>
+  </div>
+ </div>
+</section>
 <section class="panel work"><div class="panel-title"><h2>Traitement</h2><span id="jobLabel" class="job-label">Prêt</span></div><ol id="steps" class="steps"><li><span>1</span><div><strong>Importation</strong><small>Fichier & audio</small></div></li><li><span>2</span><div><strong>Synchronisation</strong><small>MuseTalk 1.5</small></div></li><li><span>3</span><div><strong>Recomposition</strong><small>Masque péribuccal</small></div></li><li><span>4</span><div><strong>Export</strong><small>Son original</small></div></li></ol><div id="jobMessage" class="job-message" role="status">Aucun traitement lancé.</div><div class="actions"><button id="download" class="primary" disabled>Exporter le MP4</button><button id="removeJob" class="secondary" disabled>Effacer le traitement</button></div></section>
-</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.6 · Compute · Vision · Audio · Phonetics · LipMotion</span></footer></body></html>
+</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.7 · Compute · Vision · Audio · Phonetics · LipMotion · Render</span></footer></body></html>
