@@ -27,7 +27,7 @@
    if(pending){const p=pending;pending=null;p.reject(new Error(reason));}
  }
  function clearPlayer(){player.pause();player.removeAttribute("src");player.load();if(playUrl)URL.revokeObjectURL(playUrl);playUrl=null;player.hidden=true;}
- function clearResult(){result=null;analysisInfo=null;$("audioReport").hidden=true;$("audioWaveWrap").hidden=true;clearPlayer();buttons();}
+ function clearResult(){window.dispatchEvent(new CustomEvent("meyden:audio-analysis",{detail:null}));result=null;analysisInfo=null;$("audioReport").hidden=true;$("audioWaveWrap").hidden=true;clearPlayer();buttons();}
  function changed(kind,file){
    generation++;releaseWorker();busy=false;$("audioProgress").hidden=true;clearResult();
    if(kind==="video"){source=file;extracted=null;if(!vocals)$("audioInput").value="video";}
@@ -139,6 +139,7 @@
    $("audioMethod").textContent=info.track?"Piste AAC copiée sans réencodage; analyse PCM séparée.":"Audio décodé par le navigateur; analyse PCM séparée.";
    $("audioTiming").textContent=info.track?("Durée présentation du conteneur : "+decimal(info.track.presentationSeconds,3)+" s. PCM décodé : "+decimal(info.decodedDuration,3)+" s. "+(Math.abs(info.track.presentationSeconds-info.decodedDuration)>.05?"Écart à vérifier avant synchronisation.":"Durées cohérentes à 50 ms près; vérifier le calage visuel.")):"Le décalage est relatif au début de la piste décodée. La piste isolée doit être calée sur la vidéo.";
    audioPlayback(blob);draw();buttons();
+   window.dispatchEvent(new CustomEvent("meyden:audio-analysis",{detail:{analysis:r,info}}));
  }
  $("audioAnalyse").onclick=async()=>{
    let opt;try{opt=options()}catch(e){message(e.message,"err");return;}

@@ -1,6 +1,17 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.4 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.5 de travail.
+
+## MEYDEN Phonetics V1 — projection acoustique expérimentale
+
+Lancer l’analyse dans MEYDEN Audio puis ouvrir **Construire les formes de bouche**. Le calcul s’exécute dans le navigateur, dans un worker si disponible. Aucune API, aucun poids neuronal externe, aucun transfert de voix ou de vidéo. Le module est un prototype de classificateur par références acoustiques : il ne transcrit pas les paroles et ne constitue pas une reconnaissance fiable de phonèmes en conditions réelles.
+
+- `web/phonetics.js` génère 120 références synthétiques par modèle source-filtre (7 familles de voyelles, variantes de formants et de fréquence fondamentale). Les fréquences sont des paramètres de conception approximatifs, non des moyennes populationnelles certifiées. Les 24 bandes log-mel sont normalisées en gain ; une distance spectrale et une marge entre classes rejettent les correspondances ambiguës. Les scores ne sont pas des probabilités.
+- 13 poses de bouche contrôlables : A, É/È, I, O, OU, U, EU, M/B/P, F/V, S/Z, CH/J, L/T/D/N et une pose arrière K/G/R (13 classes en tout), plus KEEP (incertain) et REST (faible activité). Seules les sept familles vocaliques disposent de références synthétiques automatiques. Les autres peuvent être annotées manuellement ou calibrées à partir d’exemples actifs sélectionnés. Une étiquette phonétique n’est pas une transcription et une même forme peut représenter plusieurs sons.
+- L’utilisateur choisit les bornes de l’intervalle en millisecondes vidéo et applique une correction. La calibration crée trois références spectrales à partir de 60–2 000 ms annotées sur la piste ; elle n’entraîne aucun réseau et reste limitée à la session.
+- Export JSON : forme par trame (10 ms), origine, candidat, score, segments, paramètres de pose (ouverture, largeur, arrondissement, dents) et poids de retouche. KEEP/REST ont un poids de zéro. Une retouche automatique proposée n’est pas une validation. Une correction manuelle a son propre statut ; la fermeture M/B/P est respectée. Les timestamps négatifs et au-delà de la vidéo devront être tronqués par le futur moteur de rendu.
+- Autotest : sept voyelles synthétiques avec un pitch et une échelle de formants différents des références, silence et tonalité 440 Hz. Six voyelles sur sept retenues au centre, silence préservé et tonalité rejetée. Ce test ne mesure pas la qualité de reconnaissance sur la parole naturelle. Sur le clip de référence mixé, aucune des 7 547 trames n’a atteint le seuil de proposition ; toutes restent à préserver. La calibration vocale et/ou un vrai modèle phonétique validé sont nécessaires. Aucun rendu labial n’est effectué.
+- `node --test tests/test_compute.cjs tests/test_vision.cjs tests/test_audio.cjs tests/test_phonetics.cjs` : 24 tests cumulés. Références scientifiques de contexte : https://doi.org/10.1016/j.specom.2007.06.004 (variabilité des voyelles françaises) et https://doi.org/10.1016/j.specom.2017.07.001 (ambiguïté phonèmes/visèmes).
 
 ## MEYDEN Audio V1 — extraction sans réencodage et analyse acoustique
 
