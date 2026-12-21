@@ -144,6 +144,33 @@
      return {timeline,accepted:timeline.poses.filter(x=>x.weight>0).length,total:timeline.poses.length};
    }finally{try{await ac.close();}catch{}}
  }
+ // Browser worker for the new analysis-only separation. The source AAC is not replaced.
+ async function voiceWorker(data,{cancelled=()=>false,onProgress=()=>{}}={}){
+   assert(typeof root.Worker==="function","Worker audio indisponible sur cet appareil.");
+   if(cancelled())throw Error("Séparation interrompue.");
+   const worker=new root.Worker("./pro-voice-worker.js?v=1.0.0");
+   try{return await new Promise((resolve,reject)=>{
+     const timer=setInterval(()=>{if(cancelled()){clearInterval(timer);reject(Error("Séparation interrompue."));}},100);
+     worker.onmessage=e=>{
+       const r=e.data;if(r.type==="progress"){onProgress(r);return;}
+       clearInterval(timer);if(r.type==="done")resolve(r.result);else reject(Error(r.error||"Séparation refusée."));
+     };
+     worker.onerror=e=>{clearInterval(timer);reject(Error(e.message||"Worker de séparation indisponible."));};
+     const transfer=[data.pcm?.buffer,data.reference?.buffer].filter(Boolean);
+     try{worker.postMessage(data,transfer);}catch(e){clearInterval(timer);reject(e);}
+   });}finally{worker.terminate();}
+ }
+ async function separateAudio(source,p,{instrumental=null,cancelled=()=>false,onProgress=()=>{}}={}){
+   const Audio=root.AudioContext||root.webkitAudioContext;assert(Audio,"Décodage audio indisponible.");
+   const ac=new Audio();try{
+     const decode=async b=>{assert(b.size<=64*1024**2,"Piste d’analyse supérieure à 64 Mio.");const a=await ac.decodeAudioData(await b.arrayBuffer());assert(a.duration<=180.05&&a.numberOfChannels<=8,"Piste audio supérieure à 3 min ou trop de canaux.");return {pcm:D.mono(Array.from({length:a.numberOfChannels},(_,i)=>a.getChannelData(i))),rate:a.sampleRate,duration:a.duration};};
+     const mix=await decode(await audioOnly(source,p,{cancelled}));assert(Math.abs(mix.duration-p.seconds)<.2,"Durée AAC décodée différente de la vidéo.");
+     if(cancelled())throw Error("Séparation interrompue.");
+     const ref=instrumental?await decode(instrumental):null;
+     if(cancelled())throw Error("Séparation interrompue.");
+     return await voiceWorker({pcm:mix.pcm,rate:mix.rate,reference:ref?.pcm,referenceRate:ref?.rate},{cancelled,onProgress});
+   }finally{try{await ac.close();}catch{}}
+ }
  function applyAudioGuidance(p,map,timeline){
    let proposed=0,protectedCount=0;
    if(!timeline)return {proposed,protectedCount};
@@ -201,6 +228,6 @@
    const writer=memorySink(),report=await render(source,p,[],writer,{autoPlan,maxOutput:64*1024**2,onProgress,cancelled});assert(report.autoEdited===1&&report.edited===1&&report.changedOutside===0,"Intégration automatique de contrôle échouée.");
    const out=writer.file(),audit=await verify(source,p,out,report,{onProgress,cancelled});return {...report,...audit,blob:out};
  }
- const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,selfTestAuto,memorySink,audioOnly,analyseAudio,applyAudioGuidance};
+ const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,selfTestAuto,memorySink,audioOnly,analyseAudio,separateAudio,voiceWorker,applyAudioGuidance};
  if(req)module.exports=api;else root.MeydenProStream=Object.freeze(api);
 })(globalThis);

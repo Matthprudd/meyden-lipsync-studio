@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 3.0 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 3.1 de travail.
+
+## MEYDEN Voice Engine V1 — séparation d’analyse indépendante
+
+Dans Pro Media V3.1, choisir un fichier compatible puis, dans Voice Engine, « Estimer la piste vocale ». Sans instrumental, le moteur calcule un résidu en recherchant les passages spectraux comparables éloignés dans le temps, puis estime un fond répétitif par percentile et filtre doux dans une STFT 1 024 échantillons / pas 256. Les signaux courts, silencieux ou insuffisamment répétitifs sont conservés. Avec un instrumental correspondant, le moteur estime le retard (±2 s) par corrélation multirésolution et le gain par blocs ; il refuse les pistes mal appariées, incohérentes, insuffisamment couvrantes ou de niveaux instables. L'annulation ne fonctionne précisément que lorsque les deux versions du mix correspondent réellement (phase, mastering, effets).
+
+- Le worker local `pro-voice-worker.js` traite le PCM mono 16 kHz jusqu’à 180 s, fournit une progression annulable et calcule la chronologie acoustique existante. Les médias ne quittent pas le navigateur. `pro-stream.js` extrait l'AAC original par plages, puis décode la petite piste audio d’analyse. La vidéo n’est pas chargée entièrement.
+- Deux lecteurs permettent d’écouter le résidu et l’accompagnement estimés ; export WAV du résidu. Le signal d'analyse conserve la durée ; la somme des deux sorties reconstitue le mix mono rééchantillonné à la précision flottante près. Cette propriété n’est pas une preuve de qualité de séparation. Le WAV d'écoute peut être atténué si nécessaire pour éviter l'écrêtage. Les paquets AAC originaux exportés dans le MOV ne sont **jamais** modifiés. Le résidu ne guide AutoSync que sur confirmation explicite après écoute et si des propositions phonétiques dépassent le seuil. Une voix isolée fournie par vous a priorité.
+- Tests synthétiques à partir de deux pistes connues, 12 s : SI-SDR du résidu sans référence amélioré de **1,735 dB** (de -2,181 à -0,446 dB), amélioration modeste sur cette seule fixture. Annulation instrumentale exacte : SI-SDR 109,702 dB (fixture mathématique idéale, pas un enregistrement réel). Test indépendant de retard de 109 échantillons et gain 0,73, refus d'instrumental sans rapport, préservation des signaux courts/silencieux.
+- Diagnostic privé sur le clip de référence 75,465 s : 95,1 % des groupes spectraux ont des voisins comparables ; énergie du résidu 28 % de celle du mix, erreur maximale de recomposition 1,49 × 10⁻⁸. Pas de piste instrumentale ou voix de référence disponible durant le test : impossible de quantifier la qualité d’isolation réelle. Toujours zéro proposition phonétique au-dessus du seuil sur 7 547 trames. Ce n'est donc pas encore une séparation neuronale robuste ni un moteur de reconnaissance de chant. Aucun média privé n'est publié.
+- Stress test audio synthétique de 170 s (2 min 50) : 2 720 000 échantillons, durée inchangée, erreur maximale 1,49 × 10⁻⁸ ; 4,843 s de calcul dans l’environnement Node de contrôle, RSS maximum de processus 418 808 Kio, pas une mesure sur Android ni un test de vidéo 20 Gio. Les 68 tests Node passent (`node --test tests/*.cjs`). L'autotest du navigateur utilise uniquement le mix synthétique et un clip AAC 4K court, pas un enregistrement privé.
 
 ## MEYDEN AutoSync V1 — proposition automatique de retouches Pro
 
