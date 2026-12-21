@@ -1,6 +1,14 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.7 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.8 de travail.
+
+## MEYDEN Render Lossless V1 — MOV PNG, audit intégral et interpolation prudente
+
+- Le mode strict décode le MP4 AVC/AAC original avec WebCodecs, applique uniquement les retouches validées de LipMotion, encode chaque image au format PNG 8 bits, redécode le PNG, compare chaque octet RGBA attendu puis vérifie les pixels hors masque contre l’image originale décodée. Pour les images sans correction, tous les pixels sont comparés. Une différence refuse le rendu. Ce contrôle définit l’identité par rapport aux pixels décodés dans ce navigateur, pas aux octets du flux H.264 ni à un autre décodeur.
+- Le conteneur MOV (codec vidéo PNG indépendant par image, AAC original) est assemblé à partir de Blobs immuables et vérifie les tables vidéo, dimensions, durées, offsets et l’intégralité du track audio hors offsets ainsi que tous les octets AAC. Le navigateur prévisualise une image retouchée vérifiée ; le MOV PNG peut nécessiter un lecteur/logiciel de montage compatible. Ne pas confondre avec un MP4 H.264 sans perte.
+- Limite sortie 2 Go, contrôlée pendant le calcul, indépendamment des limites source de Render V1. Sur un échantillon d’images du véritable clip à intervalles de cinq secondes, le PNG donne un ordre de grandeur de 1,5–1,7 Go pour les 2 264 images. Cela ne garantit ni la taille finale ni les capacités de mémoire et stockage d’un téléphone. Le bouton MP4 avec pertes reste disponible.
+- Interpolation facultative : seulement entre deux poses approuvées, au plus 0,4 s d’écart, avec signatures proches et petits déplacements continus des régions. Chaque image intermédiaire est contrôlée par rapport à une signature interpolée avant retouche. Ni reconnaissance fiable du chant, ni traduction texte-visème automatique, ni détection anatomique parfaite. Les longues lacunes, changements de scène détectés et correspondances douteuses ne sont pas corrigés.
+- Tests : 44 contrôles Node. FFmpeg a décodé le MOV PNG synthétique 18 images/66 paquets AAC, les empreintes du flux RGB avant/après assemblage et du flux AAC étaient identiques. Contrôle privé du conteneur avec la chronologie intégrale du vrai clip (images PNG noires répétées comme témoin, pas un résultat de lip-sync) : 2 264 images à 30 i/s, dimensions 576 × 1 024, 75,466016 s vidéo, 75,465011 s audio, 3 252 paquets AAC avec la même empreinte SHA-256. Aucun média utilisateur dans GitHub.
 
 ## MEYDEN Render V1 — MP4 local, plan d’images et piste AAC exacte
 
