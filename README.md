@@ -1,6 +1,12 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.0 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.1 de travail.
+
+## Pilote de calcul en ligne gratuit (non commercial)
+
+Le notebook `web/MEYDEN_LipSync_Cloud.ipynb` fournit un parcours de test personnel dans Kaggle, sans installation sur l'appareil. Télécharger depuis le studio web, ouvrir un notebook privé Kaggle, importer le fichier, activer un GPU T4/P100 et Internet, ajouter les médias uniquement comme données privées, puis exécuter les cellules. Télécharger le MP4 final et le comparer à l'original dans le studio. Le GPU gratuit dépend du quota et de la disponibilité. Aucun appel à des API de génération payantes. Ce pilote n'est **pas** un moteur connecté automatiquement à Vercel et n'a pas été exécuté de bout en bout sur Kaggle.
+
+Kaggle limite ses services aux usages personnels non commerciaux : https://www.kaggle.com/terms. Ne jamais publier le notebook, la source ni les résultats. Vercel ne reçoit aucun média. Un hébergement GPU intégré reste à valider ; Hugging Face ZeroGPU permet sous conditions les comptes personnels dont l'adresse est validée et l'ancienneté dépasse 30 jours, avec quota quotidien : https://huggingface.co/docs/hub/en/spaces-zerogpu.
 
 ## Architecture
 
