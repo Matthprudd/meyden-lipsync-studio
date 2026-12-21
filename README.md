@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.1 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.2 de travail.
+
+## MEYDEN Compute V1 — moteur autonome
+
+Dans le studio HTTPS, cliquer sur **Tester mon appareil**. Ce test n'envoie aucun média ni aucune image à un serveur. Il calcule une recomposition RGBA sur une image synthétique de 576 × 1 024 pixels. Le noyau WebGPU (WGSL) utilise l'adaptateur réel exposé par le navigateur, avec repli vers un noyau WebAssembly original et JavaScript CPU. Les résultats sont comparés octet par octet au calcul de référence, notamment les pixels hors masque.
+
+- `web/compute.js` : API `new MeydenCompute.Compute()`, `blend(sourceRGBA, editedRGBA, mask, {backend:"auto",check:true})`, `selfTest()`. Les images RGBA (4 octets/pixel) ont les mêmes dimensions; le masque contient un octet (0–255) par pixel. Le calcul arrondit `(source*(255-mask)+edited*mask+127)/255` vers le bas, composante par composante. Pour un masque nul, tous les octets d'origine restent identiques. Limite de 2 073 600 pixels par lot; le moteur répartit le calcul GPU si nécessaire.
+- `web/compute-ui.js` : diagnostic WebGPU, WebAssembly, WebCodecs/H.264, test de performance incluant initialisation et transferts, prévisualisations de test et rapport réel.
+- `tests/test_compute.cjs` : tests Node.js (exécuter `node --test tests/test_compute.cjs`). Le test WebGPU réel doit être fait dans un navigateur compatible; Node sans adaptateur teste la bascule CPU.
+- Le module WebAssembly (octets intégrés) est un noyau original et ne charge aucune dépendance. La directive CSP `wasm-unsafe-eval` permet uniquement la compilation WebAssembly (pas d'évaluation JS arbitraire).
+- Le test de composition n'est pas une synchronisation labiale, ni un export vidéo. Les modules d'analyse phonétique, détection faciale, inference et remultiplexage doivent être intégrés séparément. Aucune prétention de pouvoir créer une carte physique ou remplacer un GPU. Une disponibilité WebGPU peut désigner un adaptateur logiciel; le diagnostic l'indique quand le navigateur le communique.
 
 ## Pilote de calcul en ligne gratuit (non commercial)
 
@@ -77,3 +87,5 @@ https://vercel.com/legal/terms
 - Le traitement s'effectue séquentiellement. Garder le serveur ouvert. Le suivi est réinitialisé à chaque redémarrage ; les anciens résultats restent dans local_jobs jusqu'à suppression manuelle.
 
 Respecter les licences des composants tiers de MuseTalk et les droits d'utilisation des médias.
+
+Le noyau WebAssembly est reproductible : `tools/compute_kernel.wat` décrit sa fonction, et `python tools/build_compute_wasm.py` produit la séquence d'octets intégrée à `web/compute.js`. Aucun compilateur ou package externe nécessaire pour régénérer ces octets.
