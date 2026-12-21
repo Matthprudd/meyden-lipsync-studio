@@ -1,14 +1,47 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script></head>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script><script defer src="./compute.js?v=1.0.0"></script><script defer src="./compute-ui.js?v=1.0.0"></script></head>
 <body><header class="top"><div class="brand"><div class="mark" aria-hidden="true">M</div><div><strong>MEYDEN</strong><small>PRODUCTION</small></div></div><div class="top-title">LipSync Studio</div><div id="connection" class="status"><i></i><span>Mode en ligne</span></div></header>
 <main>
 <section class="intro"><div><div class="eyebrow">POSTPRODUCTION VIDÉO</div><h1>Synchronisation<br><em>labiale.</em></h1><p>Corriger la bouche sans refaire le vidéoclip.</p></div></section>
+<section id="computePanel" class="panel compute-panel" aria-labelledby="computeTitle">
+  <div class="panel-title compute-heading"><div><h2 id="computeTitle">MEYDEN Compute <span class="compute-version">V1</span></h2><p>Moteur de calcul autonome dans le navigateur</p></div><span id="computeState" class="compute-state" role="status">À tester</span></div>
+  <div class="compute-body">
+    <div class="compute-left">
+      <p class="compute-intro">Détectez la capacité de votre appareil et vérifiez la recomposition d'une image par masque, sans envoi de média. Le moteur IA de synchronisation labiale reste à intégrer.</p>
+      <dl class="compute-capabilities">
+        <div><dt>WebGPU</dt><dd id="computeWebGPU">—</dd></div>
+        <div><dt>WebAssembly</dt><dd id="computeWasm">—</dd></div>
+        <div><dt>Processeur logique</dt><dd id="computeThreads">—</dd></div>
+        <div><dt>Codec vidéo</dt><dd id="computeCodec">—</dd></div>
+      </dl>
+      <div class="compute-controls"><label for="computeBackend">Moteur de test</label><select id="computeBackend"><option value="auto">Automatique (recommandé)</option><option value="webgpu">WebGPU uniquement</option><option value="wasm">WebAssembly uniquement</option><option value="cpu">JavaScript CPU uniquement</option></select><button class="primary" id="computeRun">Tester mon appareil <span aria-hidden="true">→</span></button></div>
+      <p id="computeMessage" class="compute-message" role="status">Le test utilise une image synthétique de 576 × 1 024 pixels, sans toucher à vos vidéos.</p>
+    </div>
+    <div class="compute-right">
+      <div class="compute-previews">
+        <figure><canvas id="computeBefore" aria-label="Image synthétique originale"></canvas><figcaption>Avant · image de test</figcaption></figure>
+        <figure><div class="compute-after"><canvas id="computeAfter" aria-label="Image synthétique recomposée" hidden></canvas><div id="computePlaceholder" class="compute-placeholder">Lancer le test</div></div><figcaption>Après · masque ciblé</figcaption></figure>
+      </div>
+      <div id="computeReport" hidden>
+        <dl class="compute-metrics">
+          <div><dt>Backend utilisé</dt><dd id="computeActual">—</dd></div>
+          <div><dt>Calcul mesuré</dt><dd id="computeMs">—</dd></div>
+          <div><dt>Pixels testés</dt><dd id="computePixels">—</dd></div>
+          <div><dt>Pixels hors masque intacts</dt><dd id="computeOutside">—</dd></div>
+          <div><dt>Pixels modifiés dans le masque</dt><dd id="computeChanged">—</dd></div>
+          <div><dt>Écarts à la référence</dt><dd id="computeErrorCount">—</dd></div>
+        </dl>
+        <p id="computeAdapter" class="compute-footnote"></p><p id="computeFallback" class="compute-footnote" hidden></p>
+      </div>
+    </div>
+  </div>
+</section>
 <div class="studio">
 <section class="panel preview"><div class="panel-title"><h2>Moniteur</h2><div class="segmented"><button id="sourceTab" class="selected">Original</button><button id="resultTab" disabled>Résultat</button></div></div><div id="screen" class="screen"><video id="video" controls playsinline hidden></video><div id="empty" class="empty"><div class="frame-icon" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 56 56" fill="none"><path d="M5 16V6H16M40 6h10v10M50 40v10H40M16 50H5V40" stroke="currentColor" stroke-width="2"/><path d="m23 19 14 9-14 9z" fill="currentColor"/></svg></div><strong>Aucune vidéo chargée</strong><span>Importez le fichier original pour commencer.</span></div></div><div class="specs"><span id="specDims">—</span><span id="specDuration">—</span><span id="specSize">—</span></div></section>
 <aside class="panel controls"><div class="panel-title"><h2>Source & rendu</h2></div>
 <label class="drop" id="drop"><input id="source" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" hidden><span class="upload-icon" aria-hidden="true">↑</span><span><strong id="sourceName">Importer la vidéo</strong><small id="sourceHint">MP4, MOV ou WEBM · 512 Mo max.</small></span><b>Choisir</b></label>
 <label class="field-label" for="vocals">Piste vocale isolée <span>facultative</span></label><label class="file-row"><input id="vocals" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden><span id="vocalsName">Utiliser l'audio de la vidéo</span><b>Parcourir</b></label><button id="clearVocals" class="link subtle" hidden>Retirer la piste vocale</button>
 <div class="divider"></div><h3>Mode de traitement</h3><div class="locked"><span class="lock-icon">◎</span><div><strong>Bouche uniquement</strong><small>Recomposition ciblée et conservation du son original.</small></div><span class="check">✓</span></div><div class="note"><span>ⓘ</span> Une voix isolée peut améliorer la synchronisation lorsque la musique est mixée.</div>
-<details class="engine cloud" id="cloudDetails" open><summary>Essai en ligne <span>GPU gratuit · quota</span></summary><div class="engine-fields">
+<details class="engine cloud" id="cloudDetails"><summary>Essai en ligne <span>GPU gratuit · quota</span></summary><div class="engine-fields">
 <p>Parcours de test privé, personnel et non commercial. Aucun moteur à installer sur votre appareil.</p>
 <ol class="cloud-steps"><li>Télécharger le notebook MEYDEN.</li><li>Ouvrir Kaggle, créer un compte gratuit et importer le notebook en privé.</li><li>Activer le GPU T4/P100 et Internet, ajouter la vidéo en privé, puis exécuter les cellules.</li><li>Télécharger le MP4 final et l'importer ci-dessous.</li></ol>
 <a class="primary cloud-cta" href="./MEYDEN_LipSync_Cloud.ipynb" download="MEYDEN_LipSync_Cloud.ipynb">Télécharger le notebook</a>
@@ -21,4 +54,4 @@
 <button id="start" class="primary" disabled><span>Synchroniser la vidéo</span><span>→</span></button><p id="blockedReason" class="reason">Importez une vidéo et connectez un moteur compatible.</p></div></details></aside>
 </div>
 <section class="panel work"><div class="panel-title"><h2>Traitement</h2><span id="jobLabel" class="job-label">Prêt</span></div><ol id="steps" class="steps"><li><span>1</span><div><strong>Importation</strong><small>Fichier & audio</small></div></li><li><span>2</span><div><strong>Synchronisation</strong><small>MuseTalk 1.5</small></div></li><li><span>3</span><div><strong>Recomposition</strong><small>Masque péribuccal</small></div></li><li><span>4</span><div><strong>Export</strong><small>Son original</small></div></li></ol><div id="jobMessage" class="job-message" role="status">Aucun traitement lancé.</div><div class="actions"><button id="download" class="primary" disabled>Exporter le MP4</button><button id="removeJob" class="secondary" disabled>Effacer le traitement</button></div></section>
-</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.1 · pilote cloud</span></footer></body></html>
+</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.2 · Compute V1</span></footer></body></html>
