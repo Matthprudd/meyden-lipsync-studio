@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 3.1 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 3.2 pilote (branche de validation).
+
+## MEYDEN Neural Voice — V3.2 pilote, issue #1
+
+- Modèle externe open source **StemSplitio/htdemucs-onnx**, révision d54ed9eb60e258ea82131c6ee14578628816456a, fichier htdemucs_fp16weights.onnx (165 612 636 octets), SHA-256 d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a. Licence MIT annoncée par la fiche du modèle ; attribution Demucs (Meta). https://huggingface.co/StemSplitio/htdemucs-onnx
+- Le worker browser télécharge ce fichier exact depuis Hugging Face (aucun compte requis), ou reçoit un fichier local, puis contrôle sa taille et son SHA-256. Le runtime ONNX Runtime Web 1.22.0 est épinglé dans package-lock et servi depuis le déploiement. Aucun média n'est transmis. La piste originale AAC reste indépendante.
+- Décodage AAC stéréo 44,1 kHz, fenêtre fixe 343 980 échantillons / 7,8 s, chevauchement 25 %, estimation des stems par ONNX et extraction de la ligne vocals (index 3). Le résultat d'analyse mono est rééchantillonné à 16 kHz puis transmis à Phonetics. Le résidu d'accompagnement est mix moins vocal estimé ; l'égalité de recomposition ne prouve pas l'isolation correcte. Écoute et sélection explicite avant utilisation dans AutoSync ; zéro proposition implique aucune retouche automatique.
+- **Limite déterminante :** test natif ONNX Runtime CPU sur le clip privé intégré de 75,465 s : 13 segments, 3 328 000 échantillons de sortie, valeurs finies, durée inchangée, 74,8 s, pic RSS 6 298 Mio. Premier essai avec CPU arena par défaut interrompu par manque de mémoire au deuxième segment. Sans arena ni mem pattern, la séparation a fini. Aucune voix de référence, donc pas de SI-SDR réel ni certification de la qualité de séparation. Phonetics : 0 proposition retenue sur 7 547 trames, même avec la piste neuronale. Aucune synchronisation labiale complète démontrée.
+- L'exécution navigateur et Android n'est pas validée ; le test de lancement Chromium local n'a pas pu démarrer (binaire absent). Une mémoire déclarée inférieure à 8 Gio bloque l'essai ; même au-dessus, la mémoire réelle peut être insuffisante. WebGPU avec repli WASM reste expérimental. Consentement avant chargement modèle, annulation du worker, expiration d'inactivité. Pas d'activation automatique dans le flux historique.
+- Construction statique : `cd web && npm ci --ignore-scripts && npm run build`, sortie `web/dist` ; Vercel root web. Runtime et notices inclus dans la sortie. Le modèle est téléchargé à l'exécution plutôt que commis au dépôt. Le site local historique sans build ne distribue pas ce runtime. 73 tests Node réussis, dont 5 nouveaux tests d'adaptation (simulés, pas inférence browser). `tools/test_neural_model.py` reproduit le diagnostic natif avec votre fichier privé et le poids vérifié.
+- Ne pas fusionner cette branche en production tant que le build Preview et une inférence browser réaliste n'ont pas été validés, et que la charge mémoire n'a pas été évaluée sur Android. Ne pas annoncer la synchronisation de 20 Go ni l'autonomie complète à ce stade.
 
 ## MEYDEN Voice Engine V1 — séparation d’analyse indépendante
 
