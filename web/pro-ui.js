@@ -1,21 +1,27 @@
 "use strict";
 (()=>{
- const $=id=>document.getElementById(id),P=MeydenProMedia,T=MeydenProTile;
- let file=null,info=null,busy=false,stopped=false,generation=0,previewUrl=null;
+ const $=id=>document.getElementById(id),P=MeydenProMedia,T=MeydenProTile,S=MeydenProStream,R=MeydenRender,Ph=MeydenPhonetics;
+ let file=null,info=null,prepared=null,busy=false,stopped=false,generation=0,previewUrl=null,frame=null,region=null,drag=null,plan=[],output=null,streamPreviewUrl=null,vocals=null,timeline=null;
  const fmt=n=>n.toLocaleString("fr-CA"),size=n=>n>=1024**3?(n/1024**3).toFixed(2)+" Gio":(n/1024**2).toFixed(2)+" Mio";
  const status=(s,m,kind="")=>{$("proState").textContent=s;$("proMessage").textContent=m;$("proMessage").className="audio-message"+(kind?" "+kind:"");};
  function controls(){
+   const available=typeof window.showSaveFilePicker==="function"||typeof navigator.storage?.getDirectory==="function";
+   $("proAudio").disabled=busy||!prepared;$("proVocals").disabled=busy;$("proClearVocals").disabled=busy||!vocals;$("proGuide").disabled=busy||!timeline;$("proStreamTest").disabled=busy;$("proCapture").disabled=busy||!prepared||$("proVideo").readyState<2||$("proVideo").hidden;
+   $("proAdd").disabled=busy||!frame||!region||!prepared;$("proPreviewPose").disabled=$("proAdd").disabled;
+   $("proClear").disabled=busy||!plan.length;$("proRender").disabled=busy||!prepared||!plan.length||!available;$("proDownload").disabled=busy||!output;
+   $("proPose").disabled=busy;$("proOpen").disabled=busy;$("proStrength").disabled=busy;$("proInterpolate").disabled=busy;
+   $("proPlanCount").textContent=plan.length+" pose(s) validée(s)";
    $("proFile").disabled=busy;$("proProbe").disabled=busy||!info;$("proCopy").disabled=busy||!file||file.size>P.MAX_FILE||typeof window.showSaveFilePicker!=="function";
    $("proTest").disabled=busy;$("proCancel").disabled=!busy;
-   $("proDisk").textContent=typeof window.showSaveFilePicker==="function"?"Écriture directe vers un fichier disponible dans ce navigateur.":"Écriture directe non disponible sur ce navigateur. L’inspection des sources reste accessible.";
+   $("proDisk").textContent=typeof window.showSaveFilePicker==="function"?"Écriture directe vers un fichier disponible dans ce navigateur.":typeof navigator.storage?.getDirectory==="function"?"Écriture dans le stockage privé du navigateur, sous réserve du quota.":"Aucun stockage progressif compatible ; inspection et autotests restent disponibles.";
  }
- function clear(){info=null;$("proStats").hidden=true;$("proTestStats").hidden=true;$("proTracks").replaceChildren();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}$("proVideo").removeAttribute("src");$("proVideo").hidden=true;}
+ function clear(){info=null;prepared=null;timeline=null;vocals=null;$("proVocals").value="";$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proGuide").checked=false;$("proAudioInfo").textContent="Aucune analyse audio Pro.";frame=null;region=null;drag=null;plan=[];listPlan();clearStream();$("proFrame").hidden=true;$("proPosePreview").hidden=true;$("proFrameInfo").textContent="Aucune image capturée.";$("proStats").hidden=true;$("proTestStats").hidden=true;$("proTracks").replaceChildren();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}$("proVideo").removeAttribute("src");$("proVideo").hidden=true;}
  async function load(f){
    if(!f||busy)return;const g=++generation;clear();file=f;busy=true;stopped=false;controls();$("proName").textContent=f.name+" · "+size(f.size);status("Inspection","Lecture des en-têtes et tables d’index, sans charger la vidéo entière…");
    try{
-     const r=await P.inspect(f);if(g!==generation||stopped)return;info=r;const v=r.tracks.find(t=>t.type==="vide");$("proSize").textContent=size(r.size);$("proDims").textContent=v.width+" × "+v.height; $("proDuration").textContent=v.presentationSeconds.toFixed(3)+" s";$("proFrames").textContent=fmt(v.samples);$("proRate").textContent=v.framesPerSecond.toFixed(2)+" i/s";$("proCodec").textContent=v.codec;$("proMeta").textContent=fmt(r.metadataBytes)+" octets";$("proOffsets").textContent=r.tracks.some(t=>t.offset64)?"64 bits (co64)":"32 bits (stco)";
+     const r=await P.inspect(f);if(g!==generation||stopped)return;info=r;let reason="";try{prepared=S.prepare(r);}catch(e){reason=e.message;}const v=r.tracks.find(t=>t.type==="vide");$("proSize").textContent=size(r.size);$("proDims").textContent=v.width+" × "+v.height; $("proDuration").textContent=v.presentationSeconds.toFixed(3)+" s";$("proFrames").textContent=fmt(v.samples);$("proRate").textContent=v.framesPerSecond.toFixed(2)+" i/s";$("proCodec").textContent=v.codec;$("proMeta").textContent=fmt(r.metadataBytes)+" octets";$("proOffsets").textContent=r.tracks.some(t=>t.offset64)?"64 bits (co64)":"32 bits (stco)";
      for(const t of r.tracks){const li=document.createElement("li");li.textContent=(t.type==="vide"?"Vidéo":t.type==="soun"?"Audio":t.type)+" · "+t.codec+" · "+fmt(t.samples)+" échantillons · "+size(t.totalBytes);$("proTracks").append(li);}
-     $("proStats").hidden=false;status("Index source prêt","Lecture par plages validée. Cette version Pro inspecte le fichier et peut lire ses paquets sans transfert ; le rendu automatique complet 4K/20 Go n’est pas encore relié à cet index.","ok");
+     $("proStats").hidden=false;status(prepared?"Source Pro compatible":"Inspection uniquement",prepared?"Index prêt pour le rendu progressif. Capturez une image, sélectionnez la bouche et préparez les poses. La reconnaissance automatique des paroles reste à développer.":reason,""+(prepared?"ok":""));
      previewUrl=URL.createObjectURL(f);$("proVideo").src=previewUrl;$("proVideo").hidden=false;
    }catch(e){if(g===generation&&!stopped)status("Inspection refusée",e.message,"err");}finally{if(g===generation){busy=false;controls();}}
  }
@@ -37,6 +43,69 @@
    status("Copie originale terminée","Écriture directe terminée : "+size(dest.size)+". Aucun réencodage vidéo. Taille contrôlée ; le contenu a été copié par blocs, sans audit cryptographique global.","ok");
  }catch(e){status(stopped?"Interrompu":"Copie non terminée",e.name==="AbortError"?"Sélection annulée.":e.message,"err");}finally{busy=false;$("proProgress").hidden=true;controls();}};
  $("proCancel").onclick=()=>{stopped=true;status("Arrêt demandé","Arrêt après la prochaine opération de lecture.");};
- $("proVideo").addEventListener("error",()=>{$("proVideo").hidden=true;});
+ $("proVideo").addEventListener("error",()=>{$("proVideo").hidden=true;controls();});
+ $("proVideo").addEventListener("loadeddata",controls);
+ function listPlan(){
+   const list=$("proPlanList");list.replaceChildren();plan.sort((a,b)=>a.time-b.time);
+   for(const e of plan){const li=document.createElement("li"),span=document.createElement("span"),button=document.createElement("button");span.textContent=e.time.toFixed(3)+" s · "+e.label;button.textContent="Retirer";button.className="secondary";button.disabled=busy;button.onclick=()=>{if(!busy){plan=plan.filter(x=>x!==e);listPlan();controls();}};li.append(span,button);list.append(li);}
+   $("proPlanCount").textContent=plan.length+" pose(s) validée(s)";
+ }
+ function clearStream(){output=null;$("proStreamStats").hidden=true;$("proStreamPreview").hidden=true;if(streamPreviewUrl){URL.revokeObjectURL(streamPreviewUrl);streamPreviewUrl=null;}$("proStreamPreview").removeAttribute("src");}
+ $("proVocals").onchange=()=>{vocals=$("proVocals").files[0]||null;timeline=null;$("proGuide").checked=false;$("proVocalsName").textContent=vocals?vocals.name:"Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
+ $("proClearVocals").onclick=()=>{vocals=null;timeline=null;$("proVocals").value="";$("proGuide").checked=false;$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
+ $("proAudio").onclick=async()=>{if(busy||!prepared)return;busy=true;stopped=false;timeline=null;$("proGuide").checked=false;controls();status("Analyse audio","Extraction AAC par plages et analyse acoustique locale…");try{const r=await S.analyseAudio(file,prepared,{vocals,cancelled:()=>stopped});if(stopped)return;timeline=r.timeline;$("proAudioInfo").textContent=fmt(r.accepted)+" / "+fmt(r.total)+" trames avec proposition acoustique (non validée). Le chant et la musique peuvent rendre les propositions erronées. Les trames incertaines seront protégées.";status("Analyse audio prête",r.accepted?"Propositions expérimentales disponibles.":"Aucune forme fiable retenue par le modèle.","ok");}catch(e){status("Analyse audio refusée",e.message,"err");}finally{busy=false;controls();}};
+ const captureCanvas=$("proFrame"),captureCtx=captureCanvas.getContext("2d",{willReadFrequently:true});
+ for(const [key,shape] of Object.entries(Ph.shapes)){if(!shape.weight)continue;const o=document.createElement("option");o.value=key;o.textContent=shape.label;$("proPose").append(o);}
+ $("proPose").value="A";
+ function drawRegion(){
+   if(!frame)return;captureCtx.putImageData(frame.image,0,0);if(region){captureCtx.strokeStyle="#ff815c";captureCtx.lineWidth=Math.max(2,frame.image.width/450);captureCtx.strokeRect(region.x*frame.image.width,region.y*frame.image.height,region.w*frame.image.width,region.h*frame.image.height);}
+ }
+ $("proCapture").onclick=()=>{
+   if(busy||!prepared)return;const v=$("proVideo");try{v.pause();if(v.readyState<2||v.videoWidth!==prepared.width||v.videoHeight!==prepared.height)throw Error("Image native non disponible ou dimensions incompatibles.");
+     captureCanvas.width=v.videoWidth;captureCanvas.height=v.videoHeight;captureCtx.drawImage(v,0,0);
+     const i=R.indexAt(prepared,Math.min(v.currentTime,prepared.seconds-1e-6)),s=prepared.presentation[i];frame={image:captureCtx.getImageData(0,0,v.videoWidth,v.videoHeight),time:s.pts/prepared.v.scale,index:i};region=null;captureCanvas.hidden=false;$("proPosePreview").hidden=true;$("proFrameInfo").textContent="Image "+(i+1)+" · "+frame.time.toFixed(3)+" s. Dessinez uniquement la région buccale.";
+     status("Image capturée","Glissez sur la bouche de l’image capturée, puis choisissez la pose.");
+   }catch(e){status("Capture refusée",e.message,"err");}controls();
+ };
+ function point(e){const b=captureCanvas.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-b.left-1)/(b.width-2))),y:Math.max(0,Math.min(1,(e.clientY-b.top-1)/(b.height-2)))};}
+ function updateRegion(e){if(!drag)return;const p=point(e);region={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};drawRegion();$("proPosePreview").hidden=true;}
+ captureCanvas.onpointerdown=e=>{if(!frame||busy)return;drag=point(e);captureCanvas.setPointerCapture(e.pointerId);e.preventDefault();};
+ captureCanvas.onpointermove=e=>{if(drag)updateRegion(e)};
+ captureCanvas.onpointerup=e=>{if(!drag)return;updateRegion(e);drag=null;try{T.regionTile(frame.image.width,frame.image.height,region);status("Zone sélectionnée","Vérifiez que le rectangle englobe seulement les lèvres.");}catch(err){region=null;drawRegion();status("Zone refusée",err.message,"err");}controls();};
+ captureCanvas.onpointercancel=()=>{drag=null;region=null;drawRegion();controls();};
+ for(const id of ["proOpen","proStrength"]){$(id).oninput=()=>{$("proOpenValue").textContent=Math.round(Number($("proOpen").value)*100)+" %";$("proStrengthValue").textContent=Math.round(Number($("proStrength").value)*100)+" %";$("proPosePreview").hidden=true;};}
+ $("proPose").onchange=()=>{$("proPosePreview").hidden=true;};
+ function entry(){
+   if(!frame||!region||!prepared)throw Error("Capture ou zone manquante.");
+   const shape=Ph.shapes[$("proPose").value];if(!shape?.weight)throw Error("Pose invalide.");
+   return {time:frame.time,width:prepared.width,height:prepared.height,approved:true,region:{...region},signature:R.signature(frame.image.data,prepared.width,prepared.height,region),pose:{...shape},sourceOpen:Number($("proOpen").value),strength:Number($("proStrength").value),label:shape.label};
+ }
+ $("proPreviewPose").onclick=async()=>{if(busy)return;busy=true;controls();try{const e=entry(),r=await T.apply(frame.image.data,e.width,e.height,e.region,e.pose,{sourceOpen:e.sourceOpen,strength:e.strength,approved:true});const c=$("proPosePreview");c.width=e.width;c.height=e.height;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.output),e.width,e.height),0,0);c.hidden=false;status("Aperçu contrôlé",fmt(r.audit.insideChanged)+" pixels retouchés, "+r.audit.outsideChanged+" hors masque.","ok");}catch(err){status("Aperçu refusé",err.message,"err");}finally{busy=false;controls();}};
+ $("proAdd").onclick=()=>{if(busy)return;try{const e=entry(),i=R.indexAt(prepared,e.time),next=plan.filter(a=>R.indexAt(prepared,a.time)!==i);next.push(e);R.planMap(prepared,next);plan=next;listPlan();status("Pose validée","Pose ajoutée à l’image "+(i+1)+".","ok");}catch(e){status("Pose refusée",e.message,"err");}controls();};
+ $("proClear").onclick=()=>{if(!busy){plan=[];listPlan();controls();status("Plan vidé","Aucune pose enregistrée.");}};
+ function progress(p){$("proProgress").hidden=false;$("proProgress").max=p.total;$("proProgress").value=p.done;const phase={video:"Rendu PNG",audio:"Copie AAC","verify-video":"Audit PNG écrits","verify-audio":"Audit AAC écrit"}[p.phase]||p.phase;status(phase,fmt(p.done)+" / "+fmt(p.total)+" · "+size(p.bytes)+(p.edited!=null?" · "+fmt(p.edited)+" retouches":""));}
+ function showStream(r,blob=null){
+   clearStream();output=blob;$("proStreamStats").hidden=false;$("proStreamFrames").textContent=fmt(r.frames);$("proStreamEdited").textContent=fmt(r.edited);$("proStreamOutside").textContent=fmt(r.outside);$("proStreamChanged").textContent=fmt(r.changedOutside);$("proStreamAAC").textContent=fmt(r.audioPackets);$("proStreamSize").textContent=size(r.size);
+   if(r.preview){streamPreviewUrl=URL.createObjectURL(r.preview);$("proStreamPreview").src=streamPreviewUrl;$("proStreamPreview").hidden=false;}
+ }
+ $("proStreamTest").onclick=async()=>{if(busy)return;busy=true;stopped=false;clearStream();controls();status("Autotest vidéo 4K","Décodage indexé, retouche, PNG, écriture et relecture d’un clip synthétique 4K d’une seconde…");
+   try{const fixture=MeydenProFixture,src=new Blob([Uint8Array.from(atob(fixture.base64),v=>v.charCodeAt(0))]),r=await S.selfTest(src,fixture.region,{onProgress:progress,cancelled:()=>stopped});showStream(r,r.blob);status("Vidéo 4K vérifiée","Autotest synthétique : "+r.frames+" images, "+r.edited+" retouchée(s), "+r.audioPackets+" paquets AAC et tous les PNG écrits contrôlés. Aucun pixel hors masque modifié.","ok");}catch(e){status(stopped?"Interrompu":"Autotest refusé",e.message,"err");}finally{busy=false;$("proProgress").hidden=true;controls();}
+ };
+ $("proRender").onclick=async()=>{if(busy||!prepared||!plan.length)return;busy=true;stopped=false;clearStream();controls();let handle=null,writer=null,privateStorage=false,completed=false,maxOutput=S.MAX_OUTPUT;
+   try{
+     if(typeof window.showSaveFilePicker==="function"){
+       handle=await window.showSaveFilePicker({suggestedName:"MEYDEN_Pro_Lossless.mov",types:[{description:"MOV PNG sans perte",accept:{"video/quicktime":[".mov"]}}]});if(handle.name===file.name)throw Error("Choisissez un nom différent du fichier source.");
+     }else{
+       const root=await navigator.storage.getDirectory(),estimate=await navigator.storage.estimate();privateStorage=true;const available=(estimate.quota||0)-(estimate.usage||0);if(available>0)maxOutput=Math.min(maxOutput,Math.floor(available*.9));
+       handle=await root.getFileHandle("MEYDEN_Pro_"+Date.now()+".mov",{create:true});
+     }
+     if(typeof handle.createWritable!=="function")throw Error("Écriture progressive non disponible sur cet appareil.");
+     writer=await handle.createWritable();const src=file,p=prepared,anchors=plan.slice(),r=await S.render(src,p,anchors,writer,{interpolate:$("proInterpolate").checked,audioTimeline:$("proGuide").checked?timeline:null,cancelled:()=>stopped,onProgress:progress,maxOutput});completed=true;
+     const dest=await handle.getFile(),audit=await S.verify(src,p,dest,r,{cancelled:()=>stopped,onProgress:progress});showStream({...r,...audit},privateStorage?dest:null);
+     status("MOV Pro vérifié","Export écrit et relu : "+fmt(r.edited)+" images retouchées, "+fmt(r.interpolated)+" interpolées, "+fmt(r.skipped)+" protégées. "+fmt(r.audioGuide.proposed)+" commandes audio proposées, "+fmt(r.audioGuide.protectedCount)+" intermédiaires audio incertaines conservées. PNG et AAC vérifiés. "+(privateStorage?"Téléchargez le MOV depuis le stockage privé du navigateur.":"Fichier sauvegardé sur disque."),"ok");
+   }catch(e){if(writer&&!completed)try{await writer.abort();}catch{}status(stopped?"Interrompu":"Rendu Pro refusé",e.name==="AbortError"?"Sélection du fichier annulée.":e.message+(completed?" Le fichier a été écrit, mais son audit est incomplet : ne le considérez pas comme vérifié.":""),"err");}
+   finally{busy=false;$("proProgress").hidden=true;listPlan();controls();}
+ };
+ $("proDownload").onclick=()=>{if(!output||busy)return;const u=URL.createObjectURL(output),a=document.createElement("a");a.href=u;a.download=output.name||"MEYDEN_Pro_Autotest.mov";a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
  controls();
 })();

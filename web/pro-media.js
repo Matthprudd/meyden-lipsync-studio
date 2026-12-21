@@ -4,7 +4,7 @@
 "use strict";
 (function(root){
  const A=typeof module!=="undefined"&&module.exports?require("./audio-mp4.js"):root.MeydenAudioMP4;
- const MAX_FILE=20*1024**3,MAX_META=32*1024**2,MAX_SAMPLE=64*1024**2,MAX_SAMPLES=600000,MAX_TOP=4096,CHUNK=8*1024**2;
+ const MAX_FILE=20*1024**3,MAX_OUTPUT=256*1024**3,MAX_META=32*1024**2,MAX_SAMPLE=64*1024**2,MAX_SAMPLES=600000,MAX_TOP=4096,CHUNK=8*1024**2;
  const dv=a=>new DataView(a.buffer,a.byteOffset,a.byteLength),str=(a,o,n=4)=>String.fromCharCode(...a.subarray(o,o+n)),u=(d,p)=>d.getUint32(p),i=(d,p)=>d.getInt32(p),u64=(d,p)=>{const n=Number(d.getBigUint64(p));if(!Number.isSafeInteger(n))throw Error("Offset 64 bits hors limites.");return n;};
  const child=(a,b)=>A.boxes(a,b.data,b.end),find=(bs,t)=>bs.find(x=>x.type===t),need=(bs,t)=>{const b=find(bs,t);if(!b)throw Error("Table "+t+" absente.");return b;};
  const check=(cond,msg)=>{if(!cond)throw Error(msg);};
@@ -12,8 +12,8 @@
    check(Number.isSafeInteger(offset)&&Number.isSafeInteger(len)&&offset>=0&&len>=0&&offset+len<=file.size&&len<=MAX_SAMPLE,"Plage de lecture invalide.");
    const a=new Uint8Array(await file.slice(offset,offset+len).arrayBuffer());check(a.length===len,"Lecture incomplète.");return a;
  }
- async function top(file){
-   check(file&&typeof file.slice==="function"&&Number.isSafeInteger(file.size)&&file.size>=8&&file.size<=MAX_FILE,"Source vide ou supérieure à 20 Gio.");
+ async function top(file,{maxFile=MAX_FILE}={}){
+   check(file&&typeof file.slice==="function"&&Number.isSafeInteger(file.size)&&file.size>=8&&file.size<=maxFile&&maxFile<=MAX_OUTPUT,"Source vide ou supérieure à "+(maxFile/1024**3)+" Gio.");
    const boxes=[];let bytesRead=0;
    for(let pos=0;pos<file.size;){
      check(boxes.length<MAX_TOP&&file.size-pos>=8,"En-têtes ISO-BMFF invalides.");
@@ -58,14 +58,15 @@
    const co=find(t,"co64")||need(t,"stco"),offWide=co.type==="co64",offWidth=offWide?8:4,chunks=boundedCount(d,co,offWidth),sc=need(t,"stsc"),scn=boundedCount(d,sc,12),runs=[];
    for(let j=0;j<scn;j++){const p=sc.data+8+j*12,r={first:u(d,p),per:u(d,p+4),desc:u(d,p+8)};check(r.first>=1&&r.first<=chunks&&r.per>0&&r.desc>=1&&r.desc<=entries.length&&(!j||r.first>runs[j-1].first),"Mapping stsc invalide.");runs.push(r);}
    check(runs[0]?.first===1,"Mapping stsc incomplet.");
-   let k=0,m=0,maxPacket=0,totalBytes=0;
+   let k=0,m=0,maxPacket=0,totalBytes=0;const chunkIndex=[];
    for(let c=1;c<=chunks;c++){
      while(m+1<runs.length&&runs[m+1].first<=c)m++;
-     const rr=runs[m],p=co.data+8+(c-1)*offWidth;let off=offWide?u64(d,p):u(d,p);
+     const rr=runs[m],p=co.data+8+(c-1)*offWidth;let off=offWide?u64(d,p):u(d,p);const start=off,firstSample=k;
      for(let j=0;j<rr.per;j++){
        check(k<n,"Échantillons surnuméraires.");const size=sizes[k];check(mdats.some(b=>off>=b.data&&off+size<=b.end),"Échantillon hors mdat.");
        offsets[k]=off;descriptionIndex[k]=rr.desc;maxPacket=Math.max(maxPacket,size);totalBytes+=size;off+=size;k++;
      }
+     chunkIndex.push({offset:start,size:off-start,firstSample,count:rr.per,descriptionIndex:rr.desc});
    }
    check(k===n,"Échantillons manquants.");
    const sync=find(t,"stss"),keys=sync?new Set():null;
@@ -74,17 +75,17 @@
    const presentationSeconds=edits.length?edits.reduce((s,e)=>s+e.durationTicks/e.movieScale,0):media.seconds;
    const details={type,codec,codecs:entries.map(e=>e.type),width,height,scale:media.scale,seconds:media.seconds,presentationSeconds,samples:n,framesPerSecond:type==="vide"?n/(clock/media.scale):null,offset64:offWide,maxPacket,totalBytes,edits};
    function sample(index){check(Number.isInteger(index)&&index>=0&&index<n,"Index échantillon invalide.");return {index,offset:offsets[index],size:sizes[index],dts:dts[index],pts:dts[index]+ctts[index],duration:stts[index],timestamp:Math.round((dts[index]+ctts[index])*1e6/media.scale),key:!keys||keys.has(index),descriptionIndex:descriptionIndex[index]};}
-   return {...details,sample};
+   return {...details,sample,chunks:chunkIndex,meta:{trak,mdia,stbl,stsd:sd,entries}};
  }
- async function inspect(file){
-   const t=await top(file),moov=t.boxes.filter(b=>b.type==="moov"),mdats=t.boxes.filter(b=>b.type==="mdat");
+ async function inspect(file,options={}){
+   const t=await top(file,options),moov=t.boxes.filter(b=>b.type==="moov"),mdats=t.boxes.filter(b=>b.type==="mdat");
    check(moov.length===1&&mdats.length,"MOV/MP4 conventionnel requis : moov et mdat.");
    check(!t.boxes.some(b=>b.type==="moof"),"MP4 fragmenté non pris en charge par cet index.");
    check(moov[0].size<=MAX_META,"Métadonnées supérieures à 32 Mio.");
    const a=await read(file,moov[0].start,moov[0].size),mb=A.boxes(a)[0],d=dv(a),mc=child(a,mb);
    const movie=time(a,d,need(mc,"mvhd")),trackBoxes=mc.filter(b=>b.type==="trak");check(trackBoxes.length>0&&trackBoxes.length<=8,"Nombre de pistes non pris en charge.");
    const tracks=trackBoxes.map(b=>indexTrack(a,b,mdats,movie));check(tracks.some(t=>t.type==="vide"),"Aucune piste vidéo.");
-   return {size:file.size,seconds:movie.seconds,metadataBytes:a.length+t.bytesRead,tracks,boxCount:t.boxes.length,
+   return {size:file.size,seconds:movie.seconds,metadataBytes:a.length+t.bytesRead,tracks,boxCount:t.boxes.length,container:{a,moov:mb,movie,mvhd:need(mc,"mvhd")},
      async readSample(track,index){check(Number.isInteger(track)&&track>=0&&track<tracks.length,"Piste invalide.");const s=tracks[track].sample(index);return read(file,s.offset,s.size);}
    };
  }
@@ -96,6 +97,6 @@
    try{while(done<file.size){if(cancelled())throw Error("Copie interrompue.");const len=Math.min(chunkSize,file.size-done),a=await read(file,done,len);await writer.write(a);done+=len;onProgress({done,total:file.size});}if(cancelled())throw Error("Copie interrompue.");await writer.close();return {bytes:done};}
    catch(e){try{await writer.abort?.();}catch{}throw e;}
  }
- const api={version:"1.0.0",MAX_FILE,MAX_META,MAX_SAMPLE,CHUNK,top,inspect,streamCopy,read};
+ const api={version:"1.0.0",MAX_FILE,MAX_OUTPUT,MAX_META,MAX_SAMPLE,CHUNK,top,inspect,streamCopy,read};
  if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.MeydenProMedia=Object.freeze(api);
 })(globalThis);
