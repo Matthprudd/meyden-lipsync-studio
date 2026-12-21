@@ -11,7 +11,7 @@ function displayTime(sec){if(!Number.isFinite(sec))return "—";return Math.floo
 function renderButtons(){
  $("start").disabled=!source||!connected||busy;
  $("connect").disabled=busy;
- $("source").disabled=busy; $("vocals").disabled=busy; $("clearVocals").disabled=busy;
+ $("source").disabled=busy; $("vocals").disabled=busy; $("clearVocals").disabled=busy; $("cloudResult").disabled=busy;
  $("blockedReason").textContent=busy?"Traitement en cours sur le moteur local.":!source?"Importez d'abord une vidéo.":!connected?"Connectez le moteur local avant de poursuivre.":"Vidéo prête à synchroniser.";
  $("download").disabled=!blob; $("resultTab").disabled=!resultUrl;
  $("removeJob").disabled=!jobId||busy;
@@ -28,7 +28,7 @@ function pickSource(file){
 }
 function clearResult(){if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=null;blob=null;renderButtons()}
 function showSource(){if(!sourceUrl)return;$("empty").hidden=true;els.video.hidden=false;els.video.src=sourceUrl;$("sourceTab").classList.add("selected");$("resultTab").classList.remove("selected")}
-function showResult(){if(!resultUrl)return;els.video.src=resultUrl;$("resultTab").classList.add("selected");$("sourceTab").classList.remove("selected")}
+function showResult(){if(!resultUrl)return;$("empty").hidden=true;els.video.hidden=false;els.video.src=resultUrl;$("resultTab").classList.add("selected");$("sourceTab").classList.remove("selected")}
 els.video.addEventListener("loadedmetadata",()=>{if(els.video.src===sourceUrl){$("specDims").textContent=els.video.videoWidth+" × "+els.video.videoHeight;$("specDuration").textContent=displayTime(els.video.duration)}});
 els.source.addEventListener("change",()=>pickSource(els.source.files[0]));
 els.vocals.addEventListener("change",()=>{const f=els.vocals.files[0];if(!f)return;if(f.size>512*1024*1024){message("Piste audio trop volumineuse.","err");els.vocals.value="";return}vocals=f;$("vocalsName").textContent=f.name;$("clearVocals").hidden=false});
@@ -84,5 +84,13 @@ async function poll(){
 }
 $("download").onclick=()=>{if(!resultUrl)return;const a=document.createElement("a");a.href=resultUrl;a.download="MEYDEN_LipSync_FINAL.mp4";a.click()};
 $("removeJob").onclick=async()=>{if(!jobId||busy)return;try{await api("/api/jobs/"+jobId,{method:"DELETE"});jobId=null;clearResult();showSource();resetStages();message("Fichiers du traitement effacés du moteur local.");renderButtons()}catch(e){message(e.message,"err")}};
-if(local)$("localLink").hidden=true;
-$("engineDetails").open=true;renderButtons();
+if(local){$("localLink").hidden=true;$("cloudDetails").open=false;$("engineDetails").open=true;$("connection").querySelector("span").textContent="Moteur local déconnecté"}
+$("cloudResult").addEventListener("change",()=>{
+ const f=$("cloudResult").files[0];if(!f||busy)return;
+ if(!/\.mp4$/i.test(f.name)){message("Sélectionnez le résultat MP4.","err");return}
+ clearResult();jobId=null;blob=f;resultUrl=URL.createObjectURL(f);resetStages();showResult();
+ $("jobLabel").textContent="Résultat importé";
+ message("Résultat importé de votre appareil. Vérifiez visuellement la synchronisation et les caractéristiques du fichier.","ok");renderButtons();
+ $("cloudResult").value="";
+});
+renderButtons();
