@@ -24,7 +24,7 @@ function pickSource(file){
  clearResult();jobId=null;resetStages();
  $("sourceName").textContent=file.name;$("sourceHint").textContent=humanBytes(file.size);
  $("specSize").textContent=humanBytes(file.size);$("specDims").textContent="—";$("specDuration").textContent="—";
- showSource();message("Vidéo chargée. Le fichier reste sur votre appareil.");renderButtons();
+ showSource();message("Vidéo chargée. Le fichier reste sur votre appareil.");renderButtons();window.dispatchEvent(new CustomEvent("meyden:source",{detail:{file:source}}));
 }
 function clearResult(){if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=null;blob=null;renderButtons()}
 function showSource(){if(!sourceUrl)return;$("empty").hidden=true;els.video.hidden=false;els.video.src=sourceUrl;$("sourceTab").classList.add("selected");$("resultTab").classList.remove("selected")}
