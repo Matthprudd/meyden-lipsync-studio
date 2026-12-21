@@ -18,7 +18,7 @@ function renderButtons(){
 }
 function pickSource(file){
  if(busy||!file)return;
- if(file.size>512*1024*1024){message("La vidéo dépasse 512 Mo.","err");return}
+ if(file.size>512*1024*1024||!local&&file.size>128*1024*1024){if(!/\.(mp4|mov)$/i.test(file.name)){message("Le mode Pro accepte MP4 ou MOV.","err");return}message("Gros fichier : redirigé vers l’inspection Pro. Le rendu complet des gros fichiers n’est pas encore disponible.");window.dispatchEvent(new CustomEvent("meyden:pro-source",{detail:{file}}));return}
  if(!/\.(mp4|mov|webm)$/i.test(file.name)){message("Format vidéo non pris en charge.","err");return}
  source=file;if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);
  clearResult();jobId=null;resetStages();

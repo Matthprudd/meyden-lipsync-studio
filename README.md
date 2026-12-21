@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.8 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.9 de travail.
+
+## MEYDEN Pro Media V1 — fondations 4K / 20 Gio
+
+Le cahier des charges cible les vidéoclips 4K Ultra HD de 2 min 50 et des sources de 10 à 20 Go. Ce module est une étape de l’architecture, pas encore un moteur de rendu automatique de fichiers de cette taille.
+
+- `web/pro-media.js` indexe des fichiers MP4/MOV conventionnels jusqu’à 20 Gio (21 474 836 480 octets) avec lecture par plages `File.slice()` ; ignore le payload des grands `mdat`, lit les en-têtes 32 et 64 bits, les tables `stco/co64`, tailles, durées, PTS/DTS et images clés ; vérifie les offsets dans les plages mdat ; fournit une lecture individuelle des paquets (64 Mio maximum). Métadonnées 32 Mio maximum, 600 000 échantillons maximum par piste. Les fichiers fragmentés, descriptions non conventionnelles, tables compactes non prises en charge sont refusés explicitement.
+- Le panneau Pro indique la taille, la résolution, le codec, la durée et le nombre d’échantillons ; peut vérifier des paquets du début, milieu et fin. Il propose une prévisualisation via URL objet, si le navigateur prend en charge le codec. La copie de l’original par blocs de 8 Mio vers le disque est disponible uniquement si le navigateur expose File System Access / showSaveFilePicker. Cette copie ne réalise aucune retouche.
+- `web/pro-tile.js` calcule une tuile contenant la bouche approuvée et réintègre les pixels dans l’image RGBA native 4K, puis audite l’intégralité du masque à résolution originale. Test 3 840 × 2 160 : 7 770 pixels modifiés dans le masque, 8 284 180 hors masque audités, 0 modifié à l’extérieur. Il ne décode/encode pas encore une séquence 4K entière.
+- Tests Node : 49 contrôles cumulés, dont un conteneur virtuel à offsets 64 bits et taille 20 Gio. Essai indépendant : vrai flux H.264 synthétique 4K de 4 images dans un fichier creux (sparse) de 21 474 836 480 octets logiques, 40 960 octets alloués ; lecture positionnelle réelle via fichier du 1er et dernier paquets vidéo à plus de 21 milliards d’octets, 1 693 octets d’index lus. Cela valide les offsets et l’index, pas la lecture de 20 Go de données vidéo réelles ni leur rendu. Sur le clip privé de 19 089 051 octets reçu, dimensions 576 × 1 024, 2 264 images, 3 252 paquets AAC, 73 375 octets d’index lus. Aucun média utilisateur publié.
+- Reste à relier le décodeur indexé à la retouche par tuiles et à un muxeur avec sortie disque en streaming et offsets 64 bits, puis à la reconnaissance et au suivi labial automatique. Les modes historiques restent limités à leur propre capacité. La puissance matérielle et l’espace disque disponibles ne sont pas fournis par l’hébergement statique.
 
 ## MEYDEN Render Lossless V1 — MOV PNG, audit intégral et interpolation prudente
 
