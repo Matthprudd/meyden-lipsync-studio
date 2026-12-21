@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script><script defer src="./compute.js?v=1.0.0"></script><script defer src="./compute-ui.js?v=1.0.0"></script><script defer src="./vision-model.js?v=1.0.0"></script><script defer src="./vision.js?v=1.0.0"></script><script defer src="./vision-ui.js?v=1.0.0"></script></head>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>MEYDEN — LipSync Studio</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script><script defer src="./compute.js?v=1.0.0"></script><script defer src="./compute-ui.js?v=1.0.0"></script><script defer src="./vision-model.js?v=1.0.0"></script><script defer src="./vision.js?v=1.0.0"></script><script defer src="./vision-ui.js?v=1.0.0"></script><script defer src="./audio-mp4.js?v=1.0.0"></script><script defer src="./audio.js?v=1.0.0"></script><script defer src="./audio-test-fixture.js?v=1.0.0"></script><script defer src="./audio-ui.js?v=1.0.0"></script></head>
 <body><header class="top"><div class="brand"><div class="mark" aria-hidden="true">M</div><div><strong>MEYDEN</strong><small>PRODUCTION</small></div></div><div class="top-title">LipSync Studio</div><div id="connection" class="status"><i></i><span>Mode en ligne</span></div></header>
 <main>
 <section class="intro"><div><div class="eyebrow">POSTPRODUCTION VIDÉO</div><h1>Synchronisation<br><em>labiale.</em></h1><p>Corriger la bouche sans refaire le vidéoclip.</p></div></section>
@@ -40,7 +40,7 @@
 <aside class="panel controls"><div class="panel-title"><h2>Source & rendu</h2></div>
 <label class="drop" id="drop"><input id="source" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" hidden><span class="upload-icon" aria-hidden="true">↑</span><span><strong id="sourceName">Importer la vidéo</strong><small id="sourceHint">MP4, MOV ou WEBM · 512 Mo max.</small></span><b>Choisir</b></label>
 <label class="field-label" for="vocals">Piste vocale isolée <span>facultative</span></label><label class="file-row"><input id="vocals" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden><span id="vocalsName">Utiliser l'audio de la vidéo</span><b>Parcourir</b></label><button id="clearVocals" class="link subtle" hidden>Retirer la piste vocale</button>
-<div class="divider"></div><a class="secondary vision-jump" href="#visionPanel">Analyser le visage et les lèvres</a><h3>Mode de traitement</h3><div class="locked"><span class="lock-icon">◎</span><div><strong>Bouche uniquement</strong><small>Recomposition ciblée et conservation du son original.</small></div><span class="check">✓</span></div><div class="note"><span>ⓘ</span> Une voix isolée peut améliorer la synchronisation lorsque la musique est mixée.</div>
+<div class="divider"></div><a class="secondary vision-jump" href="#visionPanel">Analyser le visage et les lèvres</a><a class="secondary vision-jump" href="#audioPanel">Analyser la piste sonore</a><h3>Mode de traitement</h3><div class="locked"><span class="lock-icon">◎</span><div><strong>Bouche uniquement</strong><small>Recomposition ciblée et conservation du son original.</small></div><span class="check">✓</span></div><div class="note"><span>ⓘ</span> Une voix isolée peut améliorer la synchronisation lorsque la musique est mixée.</div>
 <details class="engine cloud" id="cloudDetails"><summary>Essai en ligne <span>GPU gratuit · quota</span></summary><div class="engine-fields">
 <p>Parcours de test privé, personnel et non commercial. Aucun moteur à installer sur votre appareil.</p>
 <ol class="cloud-steps"><li>Télécharger le notebook MEYDEN.</li><li>Ouvrir Kaggle, créer un compte gratuit et importer le notebook en privé.</li><li>Activer le GPU T4/P100 et Internet, ajouter la vidéo en privé, puis exécuter les cellules.</li><li>Télécharger le MP4 final et l'importer ci-dessous.</li></ol>
@@ -69,5 +69,35 @@
   </div>
  </div>
 </section>
+<section id="audioPanel" class="panel audio-panel" aria-labelledby="audioTitle">
+ <div class="panel-title compute-heading"><div><h2 id="audioTitle">MEYDEN Audio <span class="compute-version">V1</span></h2><p>Extraction sonore et analyse spectrale autonome</p></div><span id="audioState" class="compute-state" role="status">Aucune source</span></div>
+ <div class="audio-body">
+  <div class="audio-controls">
+   <p class="compute-intro">Extraire l'AAC original sans réencodage depuis un MP4 compatible. Générer une chronologie acoustique à 10 ms sans modifier la source. Une piste vocale isolée fournie par vous améliore l'analyse ; le moteur ne sépare pas encore la voix des instruments.</p>
+   <label class="field-label" for="audioInput">Piste d’analyse</label>
+   <select id="audioInput"><option value="video">Audio de la vidéo</option><option value="voice">Piste vocale isolée</option></select>
+   <div class="audio-params"><div><label for="audioOffset">Décalage audio (ms)</label><input id="audioOffset" type="number" min="-5000" max="5000" step="10" value="0"><small>Positif = plus tard dans la vidéo.</small></div><div><label for="audioThreshold">Seuil activité (dBFS)</label><input id="audioThreshold" type="number" min="-80" max="-5" step="1" placeholder="Automatique"><small>Vide = seuil automatique.</small></div></div>
+   <div class="audio-actions"><button class="primary" id="audioAnalyse" disabled>Analyser le son</button><button class="secondary" id="audioOriginal" disabled>Extraire l'AAC original</button><button class="secondary" id="audioStop" disabled>Arrêter</button><button class="secondary" id="audioSelfTest">Autotest du moteur</button></div>
+   <progress id="audioProgress" max="100" value="0" hidden aria-label="Progression de l’analyse audio"></progress>
+   <p id="audioMessage" class="audio-message" role="status">Importez un fichier dans Source &amp; rendu. Le calcul s’effectue dans ce navigateur.</p>
+   <div class="audio-actions"><button class="secondary" id="audioJSON" disabled>Exporter l’analyse JSON</button><button class="secondary" id="audioWAV" disabled>Exporter le WAV d’analyse</button></div>
+   <p class="compute-footnote">Le WAV d’analyse mono 16 kHz est filtré pour les caractéristiques vocales, mais ne constitue pas une voix isolée. L’AAC original est un export séparé sans réencodage.</p>
+  </div>
+  <div class="audio-results">
+   <div id="audioWaveWrap" hidden><h3 id="audioAnalysisName">Piste sonore</h3><canvas id="audioWave" aria-label="Forme d’onde et zones d’activité acoustique"></canvas><div class="vision-legend"><span class="legend-mouth">Activité acoustique (pas voix reconnue)</span></div></div>
+   <audio id="audioPlayer" controls preload="metadata" hidden></audio>
+   <div id="audioReport" hidden>
+    <dl class="compute-metrics">
+     <div><dt>Durée analysée</dt><dd id="audioDuration">—</dd></div><div><dt>Trames acoustiques</dt><dd id="audioFrames">—</dd></div>
+     <div><dt>Échantillonnage d’analyse</dt><dd id="audioRate">—</dd></div><div><dt>Niveau RMS</dt><dd id="audioRMS">—</dd></div>
+     <div><dt>Activité du signal</dt><dd id="audioActive">—</dd></div><div><dt>Segments actifs</dt><dd id="audioSegments">—</dd></div>
+     <div><dt>Caractéristiques par trame</dt><dd id="audioFeatures">—</dd></div><div><dt>Seuil utilisé</dt><dd id="audioActualThreshold">—</dd></div>
+     <div><dt>Décalage appliqué</dt><dd id="audioOffsetResult">—</dd></div><div><dt>Piste compressée</dt><dd id="audioPackets">—</dd></div>
+    </dl>
+    <p id="audioMethod" class="compute-footnote"></p><p id="audioTiming" class="compute-footnote"></p>
+   </div>
+  </div>
+ </div>
+</section>
 <section class="panel work"><div class="panel-title"><h2>Traitement</h2><span id="jobLabel" class="job-label">Prêt</span></div><ol id="steps" class="steps"><li><span>1</span><div><strong>Importation</strong><small>Fichier & audio</small></div></li><li><span>2</span><div><strong>Synchronisation</strong><small>MuseTalk 1.5</small></div></li><li><span>3</span><div><strong>Recomposition</strong><small>Masque péribuccal</small></div></li><li><span>4</span><div><strong>Export</strong><small>Son original</small></div></li></ol><div id="jobMessage" class="job-message" role="status">Aucun traitement lancé.</div><div class="actions"><button id="download" class="primary" disabled>Exporter le MP4</button><button id="removeJob" class="secondary" disabled>Effacer le traitement</button></div></section>
-</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.3 · Compute &amp; Vision</span></footer></body></html>
+</main><footer><span>MEYDEN — Structurer · Créer · Élever</span><span>Studio · v1.4 · Compute · Vision · Audio</span></footer></body></html>
