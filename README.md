@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.3 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.4 de travail.
+
+## MEYDEN Audio V1 — extraction sans réencodage et analyse acoustique
+
+Importer la vidéo et éventuellement une piste vocale isolée déjà calée sur le début vidéo. Ouvrir **Analyser la piste sonore**. Aucune transmission de média à GitHub, Vercel ou un service tiers. L'interface utilise un worker local pour l'extraction et le DSP, et le décodeur Web Audio du navigateur pour convertir l'entrée en PCM. Les capacités de décodage dépendent de l'appareil. Limite de protection : 128 Mo par fichier, 10 minutes PCM.
+
+- `web/audio-mp4.js` : lecteur ISO-BMFF et extracteur de la première piste AAC non chiffrée des MP4/MOV classiques (non fragmentés). Remultiplexage en M4A sans réencodage ; recopie des paquets, de la table temporelle et des listes d'édition, correction des offsets. Fichiers chiffrés, fragmentés ou tables non compatibles : refus explicite. Si l'extraction échoue, l'analyse tente le décodage direct par le navigateur. Pour le clip de référence, 3 252 paquets, stéréo 44,1 kHz, durée 75,465 s ; empreinte SHA-256 du flux compressé extrait identique à l'original, vérifiée par FFmpeg : `1a8ad432853be7d7f9e64aac9e6547f122ec21f1346c4d330776f6d1430c6ed3`. La vidéo de référence n'est pas incluse dans le dépôt.
+- `web/audio.js` : DSP original (moyenne des canaux mono, rééchantillonnage sinc à 16 kHz, filtrage d'activité 90–4200 Hz, FFT, 24 bandes log-mel et 13 MFCC sur le signal rééchantillonné, fenêtre 25 ms et pas 10 ms). Seuil d'activité acoustique adaptatif ou manuel. Le signal mixé reste mixé ; aucune reconnaissance de phonèmes, séparation voix/musique ni synchronisation labiale dans Audio V1.
+- `web/audio-ui.js` / `web/audio-worker.js` : forme d'onde réelle, zones d'activité, lecteur, offset relatif à la vidéo (±5 s), export audio original M4A, analyse JSON et WAV mono filtré (un outil d'analyse, pas une nouvelle bande son). Les durées décodées peuvent différer légèrement suivant le navigateur ; le studio affiche la comparaison à la durée de présentation MP4 et exige une vérification du calage.
+- `tests/test_audio.cjs` : copie octet par octet des paquets, conservation des listes d'édition, validation du conteneur, antirepliement, trames et tonalité, silence, offset et WAV. Autotest browser avec un MP4 synthétique original (image noire, silence, tonalité de 440 Hz), régénérable par `bash tools/build_audio_fixture.sh` si FFmpeg est disponible. Aucun clip utilisateur n'est publié avec les tests.
+- Le JSON fournit les données acoustiques destinées à un futur moteur phonétique. Il ne contient pas de transcription ni de prétendus visèmes ; seules des mesures de signal.
 
 ## MEYDEN Vision V1 — repérage expérimental, local au navigateur
 
