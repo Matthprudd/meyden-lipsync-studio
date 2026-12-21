@@ -31,8 +31,8 @@ function showSource(){if(!sourceUrl)return;$("empty").hidden=true;els.video.hidd
 function showResult(){if(!resultUrl)return;$("empty").hidden=true;els.video.hidden=false;els.video.src=resultUrl;$("resultTab").classList.add("selected");$("sourceTab").classList.remove("selected")}
 els.video.addEventListener("loadedmetadata",()=>{if(els.video.src===sourceUrl){$("specDims").textContent=els.video.videoWidth+" × "+els.video.videoHeight;$("specDuration").textContent=displayTime(els.video.duration)}});
 els.source.addEventListener("change",()=>pickSource(els.source.files[0]));
-els.vocals.addEventListener("change",()=>{const f=els.vocals.files[0];if(!f)return;if(f.size>512*1024*1024){message("Piste audio trop volumineuse.","err");els.vocals.value="";return}vocals=f;$("vocalsName").textContent=f.name;$("clearVocals").hidden=false});
-$("clearVocals").onclick=()=>{vocals=null;els.vocals.value="";$("vocalsName").textContent="Utiliser l'audio de la vidéo";$("clearVocals").hidden=true};
+els.vocals.addEventListener("change",()=>{const f=els.vocals.files[0];if(!f)return;if(f.size>512*1024*1024){message("Piste audio trop volumineuse.","err");els.vocals.value="";return}vocals=f;$("vocalsName").textContent=f.name;$("clearVocals").hidden=false;window.dispatchEvent(new CustomEvent("meyden:vocals",{detail:{file:vocals}}))});
+$("clearVocals").onclick=()=>{vocals=null;els.vocals.value="";$("vocalsName").textContent="Utiliser l'audio de la vidéo";$("clearVocals").hidden=true;window.dispatchEvent(new CustomEvent("meyden:vocals",{detail:{file:null}}))};
 $("sourceTab").onclick=showSource;$("resultTab").onclick=showResult;
 $("drop").addEventListener("dragover",e=>{e.preventDefault();$("drop").classList.add("drag")});
 $("drop").addEventListener("dragleave",()=>$("drop").classList.remove("drag"));
