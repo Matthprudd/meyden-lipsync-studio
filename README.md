@@ -1,6 +1,17 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.2 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 1.3 de travail.
+
+## MEYDEN Vision V1 — repérage expérimental, local au navigateur
+
+Importer la vidéo dans le moniteur, puis ouvrir **Analyser le visage et les lèvres**. Choisir un instant, analyser l'image ou balayer à raison d'une image toutes les deux secondes (intervalle plus long au-delà de 120 échantillons). L'ellipse orange est une proposition de région buccale, pas un contour anatomique exact. Le détecteur frontal utilise le modèle LBP d'OpenCV 4.x, fourni dans `third_party/opencv` avec sa licence Apache-2.0 ; téléchargement depuis le même déploiement et aucun appel à une API tierce. Notre lecteur LBP, l'estimation adaptative par contraste/couleur, l'association temporelle et le suivi par corrélation de texture sont implémentés dans `web/vision.js`.
+
+- Si une détection manque ou est incorrecte, cliquer sur **Sélectionner la bouche**, tracer précisément une zone sur l'image et **Valider la zone**. Une validation ne concerne que l'image affichée.
+- **Suivre 2 secondes** recherche des correspondances de texture autour de la zone validée à 5 échantillons/seconde et s'arrête en cas de correspondance insuffisante. Chaque résultat est une nouvelle proposition non validée.
+- Export JSON des mesures normalisées et de leur statut (y compris `approved: true` pour la validation explicite par l'utilisateur). Aucun fichier vidéo n'est réencodé ni modifié dans cette étape.
+- Plans lointains, rotation de tête, éclairage fort ou occultation : détections souvent manquantes. Les estimations ne doivent pas être utilisées pour retoucher sans confirmation. Le test sur le clip de référence a proposé 5 régions sur 15 images échantillonnées, non validées ; la couverture automatique ne suffit pas pour une production.
+- `node --test tests/test_vision.cjs` vérifie l'absence de faux visage sur une image uniforme, le masque hors-zone nul, le suivi d'une texture synthétique translatée, la rupture de suivi, et les coordonnées. Le test synthétique de suivi n'atteste pas de la réussite sur chaque plan réel. `python tools/build_vision_model.py` régénère le module de paramètres.
+- La connexion à MEYDEN Compute et un modèle de nouveaux mouvements labiaux guidés par l'audio constituent des étapes distinctes. Le module ne synchronise pas encore les lèvres.
 
 ## MEYDEN Compute V1 — moteur autonome
 
