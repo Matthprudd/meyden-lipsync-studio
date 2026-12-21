@@ -3,7 +3,7 @@
    Source: one conventional SDR 8-bit AVC/AAC track pair; explicit approved poses. */
 "use strict";
 (function(root){
- const req=typeof module!=="undefined"&&module.exports,P=req?require("./pro-media.js"):root.MeydenProMedia,A=req?require("./audio-mp4.js"):root.MeydenAudioMP4,R=req?require("./render.js"):root.MeydenRender,L=req?require("./lipmotion.js"):root.MeydenLipMotion,T=req?require("./pro-tile.js"):root.MeydenProTile,S=req?require("./lossless.js"):root.MeydenLossless,D=req?require("./audio.js"):root.MeydenAudio,Ph=req?require("./phonetics.js"):root.MeydenPhonetics;
+ const req=typeof module!=="undefined"&&module.exports,P=req?require("./pro-media.js"):root.MeydenProMedia,A=req?require("./audio-mp4.js"):root.MeydenAudioMP4,R=req?require("./render.js"):root.MeydenRender,L=req?require("./lipmotion.js"):root.MeydenLipMotion,T=req?require("./pro-tile.js"):root.MeydenProTile,S=req?require("./lossless.js"):root.MeydenLossless,D=req?require("./audio.js"):root.MeydenAudio,Ph=req?require("./phonetics.js"):root.MeydenPhonetics,Auto=req?require("./pro-auto.js"):root.MeydenProAuto;
  const MAX_DURATION=180,MAX_FRAMES=10800,MAX_OUTPUT=P.MAX_OUTPUT,BLOCK=P.CHUNK;
  const dv=a=>new DataView(a.buffer,a.byteOffset,a.byteLength),str=(a,o,n=4)=>String.fromCharCode(...a.subarray(o,o+n)),eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]),assert=(x,m)=>{if(!x)throw Error(m);},sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const children=(a,b)=>A.boxes(a,b.data,b.end),find=(bs,t)=>bs.find(b=>b.type===t),need=(bs,t)=>{const b=find(bs,t);assert(b,"Boîte absente : "+t);return b;},raw=(a,b)=>a.subarray(b.start,b.end);
@@ -129,7 +129,18 @@
      const blob=vocals||await audioOnly(source,p,{cancelled});assert(blob.size<=64*1024**2,"Piste d’analyse supérieure à 64 Mio.");
      const decoded=await ac.decodeAudioData(await blob.arrayBuffer());assert(Math.abs(decoded.duration-p.seconds)<.2,"Durée audio décodée différente de la vidéo : alignez d’abord la piste vocale.");
      if(cancelled())throw Error("Analyse audio interrompue.");
-     const chans=Array.from({length:decoded.numberOfChannels},(_,i)=>decoded.getChannelData(i)),pcm=D.mono(chans),a=D.analyse(pcm,decoded.sampleRate),timeline=Ph.timeline(a);
+     const chans=Array.from({length:decoded.numberOfChannels},(_,i)=>decoded.getChannelData(i)),pcm=D.mono(chans);
+     // Keep the CPU-heavy analysis off the UI thread, and cancel independently.
+     if(typeof root.Worker==="function"){
+       const worker=new root.Worker("./pro-audio-worker.js?v=1.0.0");
+       try{return await new Promise((resolve,reject)=>{
+         const timer=setInterval(()=>{if(cancelled()){clearInterval(timer);reject(Error("Analyse audio interrompue."));}},100);
+         worker.onmessage=e=>{clearInterval(timer);const r=e.data;r.ok?resolve(r):reject(Error(r.error||"Analyse audio refusée."));};
+         worker.onerror=e=>{clearInterval(timer);reject(Error(e.message||"Worker audio indisponible."));};
+         try{worker.postMessage({pcm,rate:decoded.sampleRate},[pcm.buffer]);}catch(e){clearInterval(timer);reject(e);}
+       });}finally{worker.terminate();}
+     }
+     const a=D.analyse(pcm,decoded.sampleRate),timeline=Ph.timeline(a);
      return {timeline,accepted:timeline.poses.filter(x=>x.weight>0).length,total:timeline.poses.length};
    }finally{try{await ac.close();}catch{}}
  }
@@ -144,17 +155,20 @@
    }
    return {proposed,protectedCount};
  }
- async function render(source,p,plan,writer,{interpolate=true,audioTimeline=null,cancelled=()=>false,onProgress=()=>{},maxOutput=MAX_OUTPUT}={}){
+ async function render(source,p,plan,writer,{interpolate=true,audioTimeline=null,autoPlan=null,cancelled=()=>false,onProgress=()=>{},maxOutput=MAX_OUTPUT}={}){
    assert(typeof root.createImageBitmap==="function","Décodeur PNG indisponible.");
-   const {map,added}=S.expandPlan(p,plan,interpolate),audioGuide=applyAudioGuidance(p,map,audioTimeline);assert(map.size>0,"Ajoutez une zone et une pose validées.");
+   const {map,added}=S.expandPlan(p,plan,interpolate),audioGuide=applyAudioGuidance(p,map,audioTimeline);const auto=autoPlan?Auto.validatePlan(p,autoPlan):new Map();assert(map.size+auto.size>0,"Ajoutez une zone et une pose validées ou confirmez le plan automatique.");
+   const ac=autoPlan?Auto.makeCanvas(autoPlan.w,autoPlan.h):null,ax=ac?.getContext("2d",{willReadFrequently:true});
    const mux=createMux(p,writer,{maxOutput,cancelled,onProgress}),c=canvas(p.width,p.height),ctx=c.getContext("2d",{willReadFrequently:true}),cc=canvas(p.width,p.height),checkCtx=cc.getContext("2d",{willReadFrequently:true});
-   let edited=0,skipped=0,interpolated=0,outside=0,inside=0,preview=null;
+   let edited=0,skipped=0,interpolated=0,autoEdited=0,autoSkipped=0,outside=0,inside=0,preview=null;
    try{await mux.begin();await decodeFrames(p,source,async(f,i,s)=>{
-     ctx.drawImage(f,0,0);const src=ctx.getImageData(0,0,p.width,p.height).data,e=map.get(i);let rgba=src,mask=null,changed=false;
-     if(e&&R.compareSignature(e.signature,R.signature(src,p.width,p.height,e.region)).passed){
+     ctx.drawImage(f,0,0);const src=ctx.getImageData(0,0,p.width,p.height).data,manual=map.get(i),e=manual||auto.get(i),automatic=!!e&&!manual;let rgba=src,mask=null,changed=false,guard=false;
+     if(e){if(automatic){ax.drawImage(f,0,0,autoPlan.w,autoPlan.h);guard=R.compareSignature(e.signature,R.signature(ax.getImageData(0,0,autoPlan.w,autoPlan.h).data,autoPlan.w,autoPlan.h,e.region)).passed;}else guard=R.compareSignature(e.signature,R.signature(src,p.width,p.height,e.region)).passed;}
+     if(e&&guard){
        const r=await T.apply(src,p.width,p.height,e.region,e.pose,{sourceOpen:e.sourceOpen,strength:e.strength,approved:true});
-       if(r.audit.insideChanged){rgba=r.output;mask=r.mask;edited++;if(e.interpolated)interpolated++;inside+=r.audit.insideChanged;changed=true;}else skipped++;
+       if(r.audit.insideChanged){rgba=r.output;mask=r.mask;edited++;if(e.interpolated)interpolated++;if(automatic)autoEdited++;inside+=r.audit.insideChanged;changed=true;}else skipped++;
      }else if(e)skipped++;
+     if(automatic&&!changed)autoSkipped++;
      const png=await pngRoundtrip(c,ctx,checkCtx,rgba,p.width,p.height),back=checkCtx.getImageData(0,0,p.width,p.height).data;
      if(mask){const q=L.audit(src,back,mask);assert(q.passed&&!q.outsideChanged,"Pixels hors masque modifiés.");outside+=q.outside;}
      else{assert(eq(src,back),"Image non retouchée altérée.");outside+=p.width*p.height;}
@@ -162,7 +176,7 @@
      onProgress({phase:"video",done:i+1,total:p.presentation.length,edited,skipped,bytes});
    },{cancelled});
    assert(edited>0,"Aucune retouche retenue, export annulé : vérifiez les signatures et poses.");
-   const report=await mux.finish(source);return {...report,edited,skipped,interpolated,interpolationProposed:added,audioGuide,outside,inside,changedOutside:0,preview};
+   const report=await mux.finish(source);return {...report,edited,skipped,interpolated,interpolationProposed:added,audioGuide,autoEdited,autoSkipped,autoProposed:auto.size,outside,inside,changedOutside:0,preview};
    }catch(e){await mux.abort();throw e;}
  }
  // Self-test only: capped in-memory sink, not used by production large-file path.
@@ -178,6 +192,15 @@
    const writer=memorySink(),report=await render(source,p,plan,writer,{maxOutput:64*1024**2,onProgress,cancelled});const out=writer.file(),audit=await verify(source,p,out,report,{onProgress,cancelled});
    return {...report,...audit,blob:out};
  }
- const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,memorySink,audioOnly,analyseAudio,applyAudioGuidance};
+ // Synthetic integration control: build one known proposal from a decoded fixture.
+ // This intentionally does NOT certify face detection or real phoneme recognition.
+ async function selfTestAuto(source,region,{onProgress=()=>{},cancelled=()=>false}={}){
+   const p=prepare(await P.inspect(source)),{w,h}=Auto.rasterSize(p.width,p.height),c=Auto.makeCanvas(w,h),ctx=c.getContext("2d",{willReadFrequently:true}),entries=new Map();
+   await decodeFrames(p,source,async(f,i,s)=>{if(i!==0)return;ctx.drawImage(f,0,0,w,h);const signature=R.signature(ctx.getImageData(0,0,w,h).data,w,h,region);entries.set(i,{timestamp:s.timestamp,signature,region,pose:{open:.9,width:1.2,weight:1},sourceOpen:.2,strength:.75});},{cancelled});
+   const autoPlan={version:1,approved:true,sourceWidth:p.width,sourceHeight:p.height,w,h,frameCount:p.presentation.length,entries};
+   const writer=memorySink(),report=await render(source,p,[],writer,{autoPlan,maxOutput:64*1024**2,onProgress,cancelled});assert(report.autoEdited===1&&report.edited===1&&report.changedOutside===0,"Intégration automatique de contrôle échouée.");
+   const out=writer.file(),audit=await verify(source,p,out,report,{onProgress,cancelled});return {...report,...audit,blob:out};
+ }
+ const api={version:"1.0.0",MAX_OUTPUT,prepare,createMux,buildMoov,verify,decodeFrames,render,selfTest,selfTestAuto,memorySink,audioOnly,analyseAudio,applyAudioGuidance};
  if(req)module.exports=api;else root.MeydenProStream=Object.freeze(api);
 })(globalThis);

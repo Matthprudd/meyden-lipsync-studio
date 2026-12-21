@@ -1,27 +1,28 @@
 "use strict";
 (()=>{
- const $=id=>document.getElementById(id),P=MeydenProMedia,T=MeydenProTile,S=MeydenProStream,R=MeydenRender,Ph=MeydenPhonetics;
- let file=null,info=null,prepared=null,busy=false,stopped=false,generation=0,previewUrl=null,frame=null,region=null,drag=null,plan=[],output=null,streamPreviewUrl=null,vocals=null,timeline=null;
+ const $=id=>document.getElementById(id),P=MeydenProMedia,T=MeydenProTile,S=MeydenProStream,R=MeydenRender,Ph=MeydenPhonetics,Auto=MeydenProAuto,Words=MeydenTimedLyrics;
+ let file=null,info=null,prepared=null,busy=false,stopped=false,generation=0,previewUrl=null,frame=null,region=null,drag=null,plan=[],output=null,streamPreviewUrl=null,vocals=null,timeline=null,autoPlan=null,lyrics=null;
  const fmt=n=>n.toLocaleString("fr-CA"),size=n=>n>=1024**3?(n/1024**3).toFixed(2)+" Gio":(n/1024**2).toFixed(2)+" Mio";
  const status=(s,m,kind="")=>{$("proState").textContent=s;$("proMessage").textContent=m;$("proMessage").className="audio-message"+(kind?" "+kind:"");};
  function controls(){
    const available=typeof window.showSaveFilePicker==="function"||typeof navigator.storage?.getDirectory==="function";
    $("proAudio").disabled=busy||!prepared;$("proVocals").disabled=busy;$("proClearVocals").disabled=busy||!vocals;$("proGuide").disabled=busy||!timeline;$("proStreamTest").disabled=busy;$("proCapture").disabled=busy||!prepared||$("proVideo").readyState<2||$("proVideo").hidden;
    $("proAdd").disabled=busy||!frame||!region||!prepared;$("proPreviewPose").disabled=$("proAdd").disabled;
-   $("proClear").disabled=busy||!plan.length;$("proRender").disabled=busy||!prepared||!plan.length||!available;$("proDownload").disabled=busy||!output;
+   $("proClear").disabled=busy||!plan.length;$("proRender").disabled=busy||!prepared||(!plan.length&&!autoPlan?.approved)||!available;
+   $("proAuto").disabled=busy||!prepared;$("proLyrics").disabled=busy;$("proLyricsClear").disabled=busy||!lyrics;$("proAutoTest").disabled=busy;$("proAutoClear").disabled=busy||!autoPlan;$("proAutoApprove").disabled=busy||!autoPlan?.entries.size;$("proAutoSample").disabled=busy;$("proDownload").disabled=busy||!output;
    $("proPose").disabled=busy;$("proOpen").disabled=busy;$("proStrength").disabled=busy;$("proInterpolate").disabled=busy;
    $("proPlanCount").textContent=plan.length+" pose(s) validée(s)";
    $("proFile").disabled=busy;$("proProbe").disabled=busy||!info;$("proCopy").disabled=busy||!file||file.size>P.MAX_FILE||typeof window.showSaveFilePicker!=="function";
    $("proTest").disabled=busy;$("proCancel").disabled=!busy;
    $("proDisk").textContent=typeof window.showSaveFilePicker==="function"?"Écriture directe vers un fichier disponible dans ce navigateur.":typeof navigator.storage?.getDirectory==="function"?"Écriture dans le stockage privé du navigateur, sous réserve du quota.":"Aucun stockage progressif compatible ; inspection et autotests restent disponibles.";
  }
- function clear(){info=null;prepared=null;timeline=null;vocals=null;$("proVocals").value="";$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proGuide").checked=false;$("proAudioInfo").textContent="Aucune analyse audio Pro.";frame=null;region=null;drag=null;plan=[];listPlan();clearStream();$("proFrame").hidden=true;$("proPosePreview").hidden=true;$("proFrameInfo").textContent="Aucune image capturée.";$("proStats").hidden=true;$("proTestStats").hidden=true;$("proTracks").replaceChildren();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}$("proVideo").removeAttribute("src");$("proVideo").hidden=true;}
+ function clear(){clearAuto();lyrics=null;$("proLyrics").value="";$("proLyricsName").textContent="Paroles françaises horodatées (SRT/VTT) · facultatif";info=null;prepared=null;timeline=null;vocals=null;$("proVocals").value="";$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proGuide").checked=false;$("proAudioInfo").textContent="Aucune analyse audio Pro.";frame=null;region=null;drag=null;plan=[];listPlan();clearStream();$("proFrame").hidden=true;$("proPosePreview").hidden=true;$("proFrameInfo").textContent="Aucune image capturée.";$("proStats").hidden=true;$("proTestStats").hidden=true;$("proTracks").replaceChildren();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}$("proVideo").removeAttribute("src");$("proVideo").hidden=true;}
  async function load(f){
    if(!f||busy)return;const g=++generation;clear();file=f;busy=true;stopped=false;controls();$("proName").textContent=f.name+" · "+size(f.size);status("Inspection","Lecture des en-têtes et tables d’index, sans charger la vidéo entière…");
    try{
      const r=await P.inspect(f);if(g!==generation||stopped)return;info=r;let reason="";try{prepared=S.prepare(r);}catch(e){reason=e.message;}const v=r.tracks.find(t=>t.type==="vide");$("proSize").textContent=size(r.size);$("proDims").textContent=v.width+" × "+v.height; $("proDuration").textContent=v.presentationSeconds.toFixed(3)+" s";$("proFrames").textContent=fmt(v.samples);$("proRate").textContent=v.framesPerSecond.toFixed(2)+" i/s";$("proCodec").textContent=v.codec;$("proMeta").textContent=fmt(r.metadataBytes)+" octets";$("proOffsets").textContent=r.tracks.some(t=>t.offset64)?"64 bits (co64)":"32 bits (stco)";
      for(const t of r.tracks){const li=document.createElement("li");li.textContent=(t.type==="vide"?"Vidéo":t.type==="soun"?"Audio":t.type)+" · "+t.codec+" · "+fmt(t.samples)+" échantillons · "+size(t.totalBytes);$("proTracks").append(li);}
-     $("proStats").hidden=false;status(prepared?"Source Pro compatible":"Inspection uniquement",prepared?"Index prêt pour le rendu progressif. Capturez une image, sélectionnez la bouche et préparez les poses. La reconnaissance automatique des paroles reste à développer.":reason,""+(prepared?"ok":""));
+     $("proStats").hidden=false;status(prepared?"Source Pro compatible":"Inspection uniquement",prepared?"Index prêt pour le rendu progressif. Lancez AutoSync pour proposer les retouches sur tout le clip, ou créez des poses manuelles ciblées.":reason,""+(prepared?"ok":""));
      previewUrl=URL.createObjectURL(f);$("proVideo").src=previewUrl;$("proVideo").hidden=false;
    }catch(e){if(g===generation&&!stopped)status("Inspection refusée",e.message,"err");}finally{if(g===generation){busy=false;controls();}}
  }
@@ -51,9 +52,39 @@
    $("proPlanCount").textContent=plan.length+" pose(s) validée(s)";
  }
  function clearStream(){output=null;$("proStreamStats").hidden=true;$("proStreamPreview").hidden=true;if(streamPreviewUrl){URL.revokeObjectURL(streamPreviewUrl);streamPreviewUrl=null;}$("proStreamPreview").removeAttribute("src");}
- $("proVocals").onchange=()=>{vocals=$("proVocals").files[0]||null;timeline=null;$("proGuide").checked=false;$("proVocalsName").textContent=vocals?vocals.name:"Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
- $("proClearVocals").onclick=()=>{vocals=null;timeline=null;$("proVocals").value="";$("proGuide").checked=false;$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
- $("proAudio").onclick=async()=>{if(busy||!prepared)return;busy=true;stopped=false;timeline=null;$("proGuide").checked=false;controls();status("Analyse audio","Extraction AAC par plages et analyse acoustique locale…");try{const r=await S.analyseAudio(file,prepared,{vocals,cancelled:()=>stopped});if(stopped)return;timeline=r.timeline;$("proAudioInfo").textContent=fmt(r.accepted)+" / "+fmt(r.total)+" trames avec proposition acoustique (non validée). Le chant et la musique peuvent rendre les propositions erronées. Les trames incertaines seront protégées.";status("Analyse audio prête",r.accepted?"Propositions expérimentales disponibles.":"Aucune forme fiable retenue par le modèle.","ok");}catch(e){status("Analyse audio refusée",e.message,"err");}finally{busy=false;controls();}};
+ $("proVocals").onchange=()=>{clearAuto();vocals=$("proVocals").files[0]||null;timeline=null;$("proGuide").checked=false;$("proVocalsName").textContent=vocals?vocals.name:"Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
+ $("proClearVocals").onclick=()=>{clearAuto();vocals=null;timeline=null;$("proVocals").value="";$("proGuide").checked=false;$("proVocalsName").textContent="Audio de la vidéo · voix isolée facultative";$("proAudioInfo").textContent="Relancez l’analyse audio.";controls();};
+ $("proAudio").onclick=async()=>{if(busy||!prepared)return;clearAuto();busy=true;stopped=false;timeline=null;$("proGuide").checked=false;controls();status("Analyse audio","Extraction AAC par plages et analyse acoustique locale…");try{const r=await S.analyseAudio(file,prepared,{vocals,cancelled:()=>stopped});if(stopped)return;timeline=r.timeline;$("proAudioInfo").textContent=fmt(r.accepted)+" / "+fmt(r.total)+" trames avec proposition acoustique (non validée). Le chant et la musique peuvent rendre les propositions erronées. Les trames incertaines seront protégées.";status("Analyse audio prête",r.accepted?"Propositions expérimentales disponibles.":"Aucune forme fiable retenue par le modèle.","ok");}catch(e){status("Analyse audio refusée",e.message,"err");}finally{busy=false;controls();}};
+ function clearAuto(){autoPlan=null;$("proAutoApprove").checked=false;$("proAutoSample").replaceChildren();$("proAutoPreview").hidden=true;$("proAutoInfo").textContent="Aucun plan automatique analysé.";}
+ async function autoPreview(){
+   const e=autoPlan?.samples[Number($("proAutoSample").value)];if(!e)return;
+   const w=autoPlan.w,h=autoPlan.h,b=$("proAutoBefore"),a=$("proAutoAfter");b.width=a.width=w;b.height=a.height=h;
+   const ctx=b.getContext("2d");ctx.putImageData(new ImageData(new Uint8ClampedArray(e.data),w,h),0,0);ctx.strokeStyle="#ff815c";ctx.lineWidth=2;ctx.strokeRect(e.region.x*w,e.region.y*h,e.region.w*w,e.region.h*h);
+   const r=await T.apply(e.data,w,h,e.region,e.pose,{sourceOpen:e.sourceOpen,strength:e.strength,approved:true});a.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.output),w,h),0,0);
+ }
+ $("proAutoSample").onchange=()=>autoPreview().catch(e=>status("Aperçu refusé",e.message,"err"));
+ $("proAutoApprove").onchange=()=>{if(autoPlan)autoPlan.approved=$("proAutoApprove").checked;controls();};
+ $("proAutoClear").onclick=()=>{clearAuto();controls();};
+ $("proLyrics").onchange=()=>{clearAuto();lyrics=$("proLyrics").files[0]||null;$("proLyricsName").textContent=lyrics?lyrics.name:"Paroles françaises horodatées (SRT/VTT) · facultatif";controls();};
+ $("proLyricsClear").onclick=()=>{clearAuto();lyrics=null;$("proLyrics").value="";$("proLyricsName").textContent="Paroles françaises horodatées (SRT/VTT) · facultatif";controls();};
+ $("proAuto").onclick=async()=>{if(busy||!prepared)return;clearAuto();busy=true;stopped=false;controls();
+   try{status("AutoSync · audio","Analyse locale de l’audio et recherche des propositions vocales…");
+     let guide;if(lyrics){if(lyrics.size>256000)throw Error("Sous-titres trop volumineux.");guide=Words.timeline(await lyrics.text(),prepared.seconds*1000);$("proAudioInfo").textContent=fmt(guide.cueCount)+" sous-titres · "+fmt(guide.usable)+" trames approximatives issues des paroles chronométrées. Pas de reconnaissance acoustique.";}else{const audio=await S.analyseAudio(file,prepared,{vocals,cancelled:()=>stopped});timeline=audio.timeline;guide=timeline;$("proAudioInfo").textContent=fmt(audio.accepted)+" / "+fmt(audio.total)+" trames acoustiques proposées.";if(!audio.accepted)throw Error("Aucune forme acoustique retenue. Importez la voix isolée ou des paroles SRT/VTT chronométrées.");}
+     status("AutoSync · suivi","Décodage progressif et suivi du visage. Les passages ambigus sont conservés.");
+     const r=await Auto.scan(file,prepared,guide,{decode:S.decodeFrames,cancelled:()=>stopped,onProgress:p=>{$("proProgress").hidden=false;$("proProgress").max=p.total;$("proProgress").value=p.done;status("AutoSync · suivi",fmt(p.done)+" / "+fmt(p.total)+" images analysées · "+fmt(p.proposed)+" propositions");}});
+     if(stopped)return;autoPlan=r;const n=r.entries.size,total=r.frameCount;
+     $("proAutoInfo").textContent=fmt(n)+" / "+fmt(total)+" images proposées ("+(100*n/total).toFixed(1)+" %). "+fmt(total-n)+" conservées. "+Object.entries(r.counts).map(([k,v])=>({proposal:"Propositions","no-face":"Sans visage",lost:"Suivi perdu","multiple-or-uncertain":"Visages ambigus",acquiring:"Acquisition","mouth-uncertain":"Bouche incertaine","audio-uncertain":"Audio incertain","near-target":"Déjà proche"}[k]||k)+": "+fmt(v)).join(" · ")+"."; 
+     for(let j=0;j<r.samples.length;j++){const o=document.createElement("option");o.value=String(j);o.textContent=r.samples[j].time.toFixed(3)+" s";$("proAutoSample").append(o);}
+     if(r.samples.length){$("proAutoPreview").hidden=false;await autoPreview();}
+     status(n?"Plan automatique prêt":"Aucune proposition retenue",n?"Vérifiez les aperçus puis confirmez le plan global. Les autres images restent intactes.":"La détection ou l’audio ne sont pas assez fiables. Essayez une voix isolée ou des poses manuelles.",n?"ok":"");
+   }catch(e){clearAuto();status(stopped?"Interrompu":"AutoSync refusé",e.message,"err");}
+   finally{busy=false;$("proProgress").hidden=true;controls();}
+ };
+ $("proAutoTest").onclick=async()=>{if(busy)return;busy=true;stopped=false;controls();clearStream();try{
+   status("Autotest AutoSync","Test du chemin de rendu automatique sur 4 images synthétiques, incluant une proposition de contrôle.");
+   const fixture=MeydenProFixture,src=new Blob([Uint8Array.from(atob(fixture.base64),v=>v.charCodeAt(0))]),r=await S.selfTestAuto(src,fixture.region,{onProgress:progress,cancelled:()=>stopped});
+   showStream(r,r.blob);status("Autotest AutoSync vérifié","Contrôle synthétique : "+r.autoEdited+" image retouchée par une proposition de test, "+r.audioPackets+" paquets AAC vérifiés, aucun pixel hors masque modifié. Ce test ne mesure pas la reconnaissance du chant.","ok");
+ }catch(e){status(stopped?"Interrompu":"Autotest AutoSync refusé",e.message,"err");}finally{busy=false;$("proProgress").hidden=true;controls();}};
  const captureCanvas=$("proFrame"),captureCtx=captureCanvas.getContext("2d",{willReadFrequently:true});
  for(const [key,shape] of Object.entries(Ph.shapes)){if(!shape.weight)continue;const o=document.createElement("option");o.value=key;o.textContent=shape.label;$("proPose").append(o);}
  $("proPose").value="A";
@@ -91,7 +122,7 @@
  $("proStreamTest").onclick=async()=>{if(busy)return;busy=true;stopped=false;clearStream();controls();status("Autotest vidéo 4K","Décodage indexé, retouche, PNG, écriture et relecture d’un clip synthétique 4K d’une seconde…");
    try{const fixture=MeydenProFixture,src=new Blob([Uint8Array.from(atob(fixture.base64),v=>v.charCodeAt(0))]),r=await S.selfTest(src,fixture.region,{onProgress:progress,cancelled:()=>stopped});showStream(r,r.blob);status("Vidéo 4K vérifiée","Autotest synthétique : "+r.frames+" images, "+r.edited+" retouchée(s), "+r.audioPackets+" paquets AAC et tous les PNG écrits contrôlés. Aucun pixel hors masque modifié.","ok");}catch(e){status(stopped?"Interrompu":"Autotest refusé",e.message,"err");}finally{busy=false;$("proProgress").hidden=true;controls();}
  };
- $("proRender").onclick=async()=>{if(busy||!prepared||!plan.length)return;busy=true;stopped=false;clearStream();controls();let handle=null,writer=null,privateStorage=false,completed=false,maxOutput=S.MAX_OUTPUT;
+ $("proRender").onclick=async()=>{if(busy||!prepared||(!plan.length&&!autoPlan?.approved))return;busy=true;stopped=false;clearStream();controls();let handle=null,writer=null,privateStorage=false,completed=false,maxOutput=S.MAX_OUTPUT;
    try{
      if(typeof window.showSaveFilePicker==="function"){
        handle=await window.showSaveFilePicker({suggestedName:"MEYDEN_Pro_Lossless.mov",types:[{description:"MOV PNG sans perte",accept:{"video/quicktime":[".mov"]}}]});if(handle.name===file.name)throw Error("Choisissez un nom différent du fichier source.");
@@ -100,9 +131,9 @@
        handle=await root.getFileHandle("MEYDEN_Pro_"+Date.now()+".mov",{create:true});
      }
      if(typeof handle.createWritable!=="function")throw Error("Écriture progressive non disponible sur cet appareil.");
-     writer=await handle.createWritable();const src=file,p=prepared,anchors=plan.slice(),r=await S.render(src,p,anchors,writer,{interpolate:$("proInterpolate").checked,audioTimeline:$("proGuide").checked?timeline:null,cancelled:()=>stopped,onProgress:progress,maxOutput});completed=true;
+     writer=await handle.createWritable();const src=file,p=prepared,anchors=plan.slice(),r=await S.render(src,p,anchors,writer,{interpolate:$("proInterpolate").checked,audioTimeline:$("proGuide").checked?timeline:null,autoPlan:autoPlan?.approved?autoPlan:null,cancelled:()=>stopped,onProgress:progress,maxOutput});completed=true;
      const dest=await handle.getFile(),audit=await S.verify(src,p,dest,r,{cancelled:()=>stopped,onProgress:progress});showStream({...r,...audit},privateStorage?dest:null);
-     status("MOV Pro vérifié","Export écrit et relu : "+fmt(r.edited)+" images retouchées, "+fmt(r.interpolated)+" interpolées, "+fmt(r.skipped)+" protégées. "+fmt(r.audioGuide.proposed)+" commandes audio proposées, "+fmt(r.audioGuide.protectedCount)+" intermédiaires audio incertaines conservées. PNG et AAC vérifiés. "+(privateStorage?"Téléchargez le MOV depuis le stockage privé du navigateur.":"Fichier sauvegardé sur disque."),"ok");
+     status("MOV Pro vérifié","Export écrit et relu : "+fmt(r.edited)+" images retouchées ("+fmt(r.autoEdited)+" automatiques), "+fmt(r.interpolated)+" interpolées, "+fmt(r.skipped)+" protégées. "+fmt(r.audioGuide.proposed)+" commandes audio proposées, "+fmt(r.audioGuide.protectedCount)+" intermédiaires audio incertaines conservées. PNG et AAC vérifiés. "+(privateStorage?"Téléchargez le MOV depuis le stockage privé du navigateur.":"Fichier sauvegardé sur disque."),"ok");
    }catch(e){if(writer&&!completed)try{await writer.abort();}catch{}status(stopped?"Interrompu":"Rendu Pro refusé",e.name==="AbortError"?"Sélection du fichier annulée.":e.message+(completed?" Le fichier a été écrit, mais son audit est incomplet : ne le considérez pas comme vérifié.":""),"err");}
    finally{busy=false;$("proProgress").hidden=true;listPlan();controls();}
  };

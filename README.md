@@ -1,6 +1,16 @@
 # MEYDEN LipSync Studio
 
-Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 2.0 de travail.
+Interface HTML/CSS/JavaScript statique et moteur Python local. Aucun appel API de génération payant. Version 3.0 de travail.
+
+## MEYDEN AutoSync V1 — proposition automatique de retouches Pro
+
+- Dans Pro Media V3, importer un MP4/MOV AVC1/AAC SDR compatible, éventuellement une piste vocale isolée synchronisée, puis « Analyser automatiquement tout le clip ». Le moteur parcourt les échantillons indexés en ordre de présentation, sans charger le fichier en entier. Il réduit les images à 480 pixels de côté long pour analyser le visage ; le PNG final est toujours rendu à la définition source.
+- `pro-auto.js` utilise le détecteur LBP frontal embarqué, exige un seul visage, associe la texture supérieure (hors lèvres) sur les images consécutives, re-détecte périodiquement, réinitialise sur changement de plan/perte, estime la zone de bouche par contraste puis l’ouverture approximative. Une forme vocale doit être stable et avoir un score suffisant. Les images sans détection, ambiguës, sans forme vocale fiable ou déjà proches sont conservées. La détection et les scores ne constituent pas des probabilités ni des repères anatomiques certifiés.
+- `pro-audio-worker.js` exécute l'analyse acoustique locale dans un worker annulable. Aucun service distant ; la piste de sortie reste AAC originale et identique.
+- Option `timed-lyrics.js` : des paroles françaises déjà chronométrées SRT/VTT peuvent servir à générer une chronologie approximative par règles de graphèmes et durée pondérée des formes. Les intervalles hors sous-titres et les cues trop denses sont protégés. Ce n’est ni une transcription des paroles, ni un alignement acoustique syllabe par syllabe. Une piste vocale isolée ou un modèle de reconnaissance validé peut être nécessaire.
+- Le plan automatique accepte jusqu'à 10 800 images (limite de rendu), conserve des coordonnées/signatures réduites, trois aperçus max et un compteur d’images proposées/protégées. Vérifier les aperçus puis confirmer une fois le plan global. À l’export, chaque signature réduite est recalculée ; les corrections manuelles priment sur les automatiques. L’audit RGBA 8 bits hors masque et la vérification PNG/AAC après écriture restent obligatoires.
+- L'autotest AutoSync intègre une proposition synthétique connue au pipeline de 4 images 4K/45 paquets AAC. Il ne mesure ni la reconnaissance du visage humain ni la qualité labiale d'un chant réel. Les tests Node couvrent le suivi sur texture synthétique, le rejet des cas ambigus et des cues invalides, et le plan >240 images.
+- Diagnostic privé : 8 secondes du clip de référence à 30 i/s, raster 270 × 480, premier essai du suivi : 160 images avec zone et ouverture estimées mais aucune forme audio fiable ; le reste protégé. Analyse audio de l'intégralité du clip de 75,465 s : zéro forme acoustique retenue parmi 7 547 trames, même après accentuation centre/harmoniques. Aucun média réel n’est inclus dans le dépôt. L’automatisation phonétique fiable du chant et les textures labiales photoréalistes restent à développer. Le logiciel ne doit pas être considéré comme un remplaçant prêt pour la production de ces technologies. Validation réelle 20 Gio encore requise.
 
 ## MEYDEN Pro Stream V1 — rendu progressif en 4K, MOV 64 bits
 
